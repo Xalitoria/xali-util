@@ -204,9 +204,8 @@ fun String.expandCmiGradientSeparators(): String =
         val hexCode = Color[match.groupValues[1]] ?: return@replace match.value
         val decor = BooleanArray(5)
         val matches = codeDecorRegex.findAll(substring(0, match.range.first)).toList()
-        for (i in matches.indices.reversed()) { /**
- * reversed for proper sorting
- */
+        for (i in matches.indices.reversed()) {
+            //reversed for proper sorting
             val f = matches[i].value[1].lowercaseChar()
             if (f == 'r') break
             decor[f - 'k'] = true
@@ -267,9 +266,7 @@ fun String.minifyColors(): String {
         val m = match.value
         sift.add(m)
 
-        /**
- * whitespace handling
- */
+        //whitespace handling
         if (iterator.hasNext()) {
             if (text.isEmpty()) continue
             if (text.isBlank() && !(m.contains(SECTION + "m") || m.contains(SECTION + "n"))) {
@@ -279,22 +276,15 @@ fun String.minifyColors(): String {
             }
         }
 
-        val newDecor = BooleanArray(5) /**
- * me trying to optimize lol
- */
+        val newDecor = BooleanArray(5)
         val newColor = buildString {
-            for (s in sift.indices.reversed()) { /**
- * reversing the sift allows alphabetical sorting
- */
+            //reversing the sift allows alphabetical sorting
+            for (s in sift.indices.reversed()) {
                 val c = sift[s][1].lowercaseChar()
                 if (c in 'k'..'o') {
                     newDecor[c - 'k'] = true
-                    continue /**
- * this is stupidly important
- */
-                } else if (c in "0123456789abcdefr") { /**
- * r is considered a color in this case
- */
+                    continue // this is stupidly important
+                } else if (c in "0123456789abcdefr") { // r is considered a color in this case
                     sift[s].let { if (lastColor != it) append(it) }
                 } else if (c == 'x') {
                     Color.mojang(sift[s])!!.hexMinify().let { if (lastColor != it) append(it) }
@@ -353,17 +343,11 @@ fun String.codesToAnsi(): String {
 
             "fmt" -> when (match.value.last().lowercaseChar()) {
                 'k' -> { /* obfuscate: ignore */ }
-                'l' -> result.append("${ANSI_ESC}1m") /**
- * bold
- */
-                'm' -> { /* monospace: no ANSI */ }
-                'n' -> result.append("${ANSI_ESC}4m") /**
- * underline
- */
-                'o' -> result.append("${ANSI_ESC}3m") /**
- * italic
- */
-                'r' -> result.append(RESET.ansiFg)
+                'l' -> result.append("${ANSI_ESC}1m") // bold
+                'm' -> { /* strikethrough: no ANSI */ }
+                'n' -> result.append("${ANSI_ESC}4m") // underline
+                'o' -> result.append("${ANSI_ESC}3m") // italic
+                'r' -> result.append(RESET.ansiFg)    // reset
             }
 
             "link" -> {
@@ -406,9 +390,7 @@ fun String.gradient(start: Color, end: Color): String {
                 continue
             }
         }
-        /**
- * Tags stay uncolored and uncounted; an escaped `\<` is one character, so its escape holds.
- */
+        // Tags stay uncolored and uncounted; an escaped `\<` is one character, so its escape holds.
         if (char == '<') miniTagRegex.matchAt(this, textIndex)?.let {
             result.append(it.value)
             textIndex += it.value.length
