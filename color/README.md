@@ -59,12 +59,16 @@ The functions are extensions on `String` (and, for the ones that build text, on 
 | others | `gradient(start, end)`, `minifyColors`, `unescapeGradients`, `expandCmiGradientSeparators` and `codesToAnsi`. |
 
 ```kotlin
-"&cRed &#00ff88green {#a0a>}fading{#fff<}".componentColors()
-// <red>Red <color:#00FF88>green <gradient:#AA00AA:#FFFFFF>fading</gradient>
+"&lBold &cred &#00ff88green".componentColors()
+// <b>Bold <!obf><!b><!st><!u><!i><red>red <!obf><!b><!st><!u><!i><color:#00FF88>green
 
 "&cRed &lbold".stripColors()
 // Red bold
 ```
+
+A color ends the decorations before it, as in legacy chat, with negations (`<!b>` and so on) rather than `<reset>`:
+`<reset>` closes every open tag, so `<click:...>&b&lText &9&lMore</click>` would lose its click and print `</click>`.
+An explicit `&r` is still `<reset>`. A CMI gradient comes out as one color tag per character.
 
 A MiniMessage tag in the input (`<bold>`, `<click:...>`) is left as it is, and an escaped `\<` counts as one character.
 

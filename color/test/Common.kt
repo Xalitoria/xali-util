@@ -305,12 +305,14 @@ class Features {
     }
     @Test
     fun `single codes are not hex`() {
-        assertEquals("<green>hi", "§ahi".componentColors())
-        assertEquals("<color:#aabbcc>hi", "§x§a§a§b§b§c§chi".componentColors())
+        val clear = "<!obf><!b><!st><!u><!i>"
+        assertEquals("$clear<green>hi", "§ahi".componentColors())
+        assertEquals("$clear<color:#aabbcc>hi", "§x§a§a§b§b§c§chi".componentColors())
     }
 
     @Test
     fun `light purple uses mini message name`() {
-        assertEquals("<light_purple>x<dark_purple>y", "&dx&5y".componentColors())
+        val clear = "<!obf><!b><!st><!u><!i>"
+        assertEquals("$clear<light_purple>x$clear<dark_purple>y", "&dx&5y".componentColors())
     }
 }
