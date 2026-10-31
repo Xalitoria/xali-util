@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "mc.xalitoria"
-version = "0.1.0"
+version = "0.1.1"
 
 dependencies {
     api(libs.mixbox)
