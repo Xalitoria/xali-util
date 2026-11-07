@@ -1,6 +1,6 @@
-package mc.xalitoria.util.bukkit
+package com.xalitoria.util.bukkit
 
-import mc.xalitoria.util.serial.UniqueId
+import com.xalitoria.util.serial.UniqueId
 import org.bukkit.entity.Player
 import org.bukkit.permissions.Permissible
 import java.time.ZoneId

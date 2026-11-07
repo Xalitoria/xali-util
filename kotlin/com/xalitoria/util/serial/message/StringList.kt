@@ -1,8 +1,8 @@
-package mc.xalitoria.util.serial.message
+package com.xalitoria.util.serial.message
 
+import com.xalitoria.util.message.Pager
+import com.xalitoria.util.message.Placeholderable
 import kotlinx.serialization.Serializable
-import mc.xalitoria.util.message.Pager
-import mc.xalitoria.util.message.Placeholderable
 
 @Serializable
 data class StringList(

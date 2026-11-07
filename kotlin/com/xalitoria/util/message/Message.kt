@@ -1,9 +1,9 @@
-package mc.xalitoria.util.message
+package com.xalitoria.util.message
 
-import mc.xalitoria.color.CodedColor
-import mc.xalitoria.color.applyColors
-import mc.xalitoria.color.componentColors
-import mc.xalitoria.color.unescapeGradients
+import com.xalitoria.color.CodedColor
+import com.xalitoria.color.applyColors
+import com.xalitoria.color.componentColors
+import com.xalitoria.color.unescapeGradients
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer

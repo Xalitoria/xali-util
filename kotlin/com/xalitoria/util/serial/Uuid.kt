@@ -1,4 +1,4 @@
-package mc.xalitoria.util.serial
+package com.xalitoria.util.serial
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable

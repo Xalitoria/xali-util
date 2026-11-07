@@ -1,4 +1,4 @@
-package mc.xalitoria.util.config
+package com.xalitoria.util.config
 
 import com.charleskorn.kaml.YamlComment
 import kotlinx.serialization.SerialName

@@ -1,10 +1,10 @@
-package mc.xalitoria.util.bukkit.placeholder
+package com.xalitoria.util.bukkit.placeholder
 
-import mc.xalitoria.util.bukkit.SenderPlayer
-import mc.xalitoria.util.bukkit.TargetPlayer
-import mc.xalitoria.util.message.PLAIN
-import mc.xalitoria.util.message.Placeholderable
-import mc.xalitoria.util.serial.xData
+import com.xalitoria.util.bukkit.SenderPlayer
+import com.xalitoria.util.bukkit.TargetPlayer
+import com.xalitoria.util.message.PLAIN
+import com.xalitoria.util.message.Placeholderable
+import com.xalitoria.util.serial.xData
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.entity.Player
 import kotlin.uuid.toKotlinUuid

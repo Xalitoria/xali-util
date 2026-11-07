@@ -2,7 +2,7 @@
 
 **xali-util** is the library the Xali plugins share: Bukkit helpers, message sending and formatting, YAML configuration
 files, kotlinx.serialization serializers for Bukkit and JDK types, and Brigadier command helpers. It is published as
-`mc.xalitoria:util` and targets Java 11.
+`com.xalitoria:util` and targets Java 11.
 
 ## Installation
 
@@ -43,7 +43,7 @@ The artifact goes to `https://maven.xali.host/releases`. The credentials are rea
 
 ## Usage
 
-All packages are under `mc.xalitoria.util`.
+All packages are under `com.xalitoria.util`.
 
 | Package | Holds |
 |---|---|
@@ -66,7 +66,7 @@ config.data.language                // the current values
 **Scheduling on Paper and Folia**
 
 The Bukkit scheduler does not exist on Folia, where code must run on the thread that owns what it touches. The helpers
-in `mc.xalitoria.util.bukkit` use Paper's own global, region, entity and async schedulers, which Paper implements too,
+in `com.xalitoria.util.bukkit` use Paper's own global, region, entity and async schedulers, which Paper implements too,
 so the same call runs on both (on Paper everything but the async ones is the main thread, a tick later). Pick by what the
 code touches:
 

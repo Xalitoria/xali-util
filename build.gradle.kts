@@ -8,8 +8,8 @@ plugins {
     `maven-publish`
 }
 
-group = "mc.xalitoria"
-version = "0.2.2"
+group = "com.xalitoria"
+version = "0.3.0"
 
 dependencies {
     api(kotlinx("coroutines-core"))

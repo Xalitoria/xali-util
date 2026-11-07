@@ -1,6 +1,6 @@
-package mc.xalitoria.util.bukkit.placeholder
+package com.xalitoria.util.bukkit.placeholder
 
-import mc.xalitoria.util.message.Placeholderable
+import com.xalitoria.util.message.Placeholderable
 import org.bukkit.entity.Player
 import java.time.Instant
 import java.time.ZoneOffset

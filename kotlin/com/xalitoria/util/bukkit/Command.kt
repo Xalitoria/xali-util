@@ -1,4 +1,4 @@
-package mc.xalitoria.util.bukkit
+package com.xalitoria.util.bukkit
 
 import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.context.CommandContext

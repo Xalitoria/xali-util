@@ -1,4 +1,4 @@
-package mc.xalitoria.util.config
+package com.xalitoria.util.config
 
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlConfiguration

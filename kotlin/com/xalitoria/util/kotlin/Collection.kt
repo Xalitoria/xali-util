@@ -1,6 +1,6 @@
 @file:Suppress("RedundantVisibilityModifier", "NOTHING_TO_INLINE")
 
-package mc.xalitoria.util.kotlin
+package com.xalitoria.util.kotlin
 
 fun <T> MutableCollection<T>.toggle(element: T, state: Boolean? = null): Boolean {
     val result = state ?: !contains(element)

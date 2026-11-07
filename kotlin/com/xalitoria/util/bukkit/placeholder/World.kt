@@ -1,8 +1,8 @@
-package mc.xalitoria.util.bukkit.placeholder
+package com.xalitoria.util.bukkit.placeholder
 
+import com.xalitoria.util.message.Placeholderable
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
-import mc.xalitoria.util.message.Placeholderable
 import org.bukkit.NamespacedKey
 import org.bukkit.World
 import kotlin.text.RegexOption.IGNORE_CASE

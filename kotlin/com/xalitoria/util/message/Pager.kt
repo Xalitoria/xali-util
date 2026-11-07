@@ -1,4 +1,4 @@
-package mc.xalitoria.util.message
+package com.xalitoria.util.message
 
 import kotlin.math.ceil
 

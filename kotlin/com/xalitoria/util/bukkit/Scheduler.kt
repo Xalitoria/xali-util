@@ -1,4 +1,4 @@
-package mc.xalitoria.util.bukkit
+package com.xalitoria.util.bukkit
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import org.bukkit.Location

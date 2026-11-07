@@ -1,4 +1,4 @@
-package mc.xalitoria.util.serial
+package com.xalitoria.util.serial
 
 import kotlinx.serialization.*
 import kotlinx.serialization.builtins.nullable
@@ -9,8 +9,8 @@ import kotlinx.serialization.descriptors.element
 import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import mc.xalitoria.util.message.Placeholderable
-import mc.xalitoria.util.bukkit.placeholder.placeholderable
+import com.xalitoria.util.message.Placeholderable
+import com.xalitoria.util.bukkit.placeholder.placeholderable
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.World

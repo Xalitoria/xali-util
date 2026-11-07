@@ -1,9 +1,9 @@
-package mc.xalitoria.util.serial.message
+package com.xalitoria.util.serial.message
 
+import com.xalitoria.util.message.FAIL_COLOR
+import com.xalitoria.util.message.PASS_COLOR
+import com.xalitoria.util.message.Placeholderable
 import kotlinx.serialization.Serializable
-import mc.xalitoria.util.message.FAIL_COLOR
-import mc.xalitoria.util.message.PASS_COLOR
-import mc.xalitoria.util.message.Placeholderable
 
 @Serializable
 open class State(
