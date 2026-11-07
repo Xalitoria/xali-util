@@ -1,52 +1,87 @@
 package mc.xalitoria.util.bukkit
 
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask
+import org.bukkit.Location
+import org.bukkit.entity.Entity
 import org.bukkit.plugin.Plugin
-import org.bukkit.scheduler.BukkitTask
+import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
 
-class TaskContext(val task: BukkitTask) {
-    fun cancel() = task.cancel()
+/*
+ * Scheduling that runs on Paper and on Folia. The Bukkit scheduler (`server.scheduler`) does not exist on Folia, where
+ * code must run on the thread that owns what it touches. Paper has implemented the global, region, entity and async
+ * schedulers used here as well (on the main thread, as before), so nothing here asks which of the two it is on.
+ *
+ * Which to use:
+ *  - [Entity] helpers: anything that reads or changes one player or entity. On Folia that is the region it is in.
+ *  - [Location] helpers: anything that reads or changes the world at a place (blocks, chunks, spawning).
+ *  - `Plugin` helpers: what belongs to neither, such as console commands, and on Paper the main thread. On Folia this
+ *    is the global region, which does not own any player or block.
+ *  - `...Asynchronously`: work that touches no server state, off the server's threads.
+ *
+ * Delays and periods are in ticks. A delay of 0 is one tick, as Folia does not take 0 (the Bukkit scheduler did).
+ */
+
+/** What a scheduled block receives: the task it runs as, to cancel from the inside of a repeating one. */
+class TaskContext(val task: ScheduledTask) {
+    fun cancel() { task.cancel() }
     val isCancelled: Boolean get() = task.isCancelled
-    val taskId: Int get() = task.taskId
 }
 
-inline fun Plugin.runTask(crossinline block: TaskContext.() -> Unit): BukkitTask {
-    lateinit var task: BukkitTask
-    val context by lazy { TaskContext(task) }
-    task = server.scheduler.runTask(this, Runnable { context.block() })
-    return task
-}
+private fun ticks(value: Long) = value.coerceAtLeast(1)
+private fun millis(ticks: Long) = ticks.coerceAtLeast(0) * MILLIS_PER_TICK
+private const val MILLIS_PER_TICK = 50L
 
-inline fun Plugin.runTaskTimer(delay: Long, period: Long, crossinline block: TaskContext.() -> Unit): BukkitTask {
-    lateinit var task: BukkitTask
-    val context by lazy { TaskContext(task) }
-    task = server.scheduler.runTaskTimer(this, Runnable { context.block() }, delay, period)
-    return task
-}
+private fun consumer(block: TaskContext.() -> Unit) = Consumer<ScheduledTask> { TaskContext(it).block() }
 
-inline fun Plugin.runTaskLater(delay: Long, crossinline block: TaskContext.() -> Unit): BukkitTask {
-    lateinit var task: BukkitTask
-    val context by lazy { TaskContext(task) }
-    task = server.scheduler.runTaskLater(this, Runnable { context.block() }, delay)
-    return task
-}
+// The server's own thread (Paper), the global region (Folia)
 
-inline fun Plugin.runTaskAsynchronously(crossinline block: TaskContext.() -> Unit): BukkitTask {
-    lateinit var task: BukkitTask
-    val context by lazy { TaskContext(task) }
-    task = server.scheduler.runTaskAsynchronously(this, Runnable { context.block() })
-    return task
-}
+/** Runs [block] on the next tick. */
+fun Plugin.runTask(block: TaskContext.() -> Unit): ScheduledTask =
+    server.globalRegionScheduler.run(this, consumer(block))
 
-inline fun Plugin.runTaskTimerAsynchronously(delay: Long, period: Long, crossinline block: TaskContext.() -> Unit): BukkitTask {
-    lateinit var task: BukkitTask
-    val context by lazy { TaskContext(task) }
-    task = server.scheduler.runTaskTimerAsynchronously(this, Runnable { context.block() }, delay, period)
-    return task
-}
+fun Plugin.runTaskLater(delay: Long, block: TaskContext.() -> Unit): ScheduledTask =
+    server.globalRegionScheduler.runDelayed(this, consumer(block), ticks(delay))
 
-inline fun Plugin.runTaskLaterAsynchronously(delay: Long, crossinline block: TaskContext.() -> Unit): BukkitTask {
-    lateinit var task: BukkitTask
-    val context by lazy { TaskContext(task) }
-    task = server.scheduler.runTaskLaterAsynchronously(this, Runnable { context.block() }, delay)
-    return task
-}
+fun Plugin.runTaskTimer(delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
+    server.globalRegionScheduler.runAtFixedRate(this, consumer(block), ticks(delay), ticks(period))
+
+// Off the server's threads
+
+/** Runs [block] as soon as a worker is free. It must not touch the world, players or other server state. */
+fun Plugin.runTaskAsynchronously(block: TaskContext.() -> Unit): ScheduledTask =
+    server.asyncScheduler.runNow(this, consumer(block))
+
+fun Plugin.runTaskLaterAsynchronously(delay: Long, block: TaskContext.() -> Unit): ScheduledTask =
+    if (delay <= 0) runTaskAsynchronously(block)
+    else server.asyncScheduler.runDelayed(this, consumer(block), millis(delay), TimeUnit.MILLISECONDS)
+
+fun Plugin.runTaskTimerAsynchronously(delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
+    server.asyncScheduler.runAtFixedRate(this, consumer(block), millis(delay).coerceAtLeast(1), millis(ticks(period)), TimeUnit.MILLISECONDS)
+
+// The thread that owns an entity or player (its region on Folia)
+
+/**
+ * Runs [block] on the next tick on the thread that owns this entity. Returns null, running nothing, when the entity
+ * is already gone; a task still waiting when it is removed is dropped.
+ */
+fun Entity.runTask(plugin: Plugin, block: TaskContext.() -> Unit): ScheduledTask? =
+    scheduler.run(plugin, consumer(block), null)
+
+fun Entity.runTaskLater(plugin: Plugin, delay: Long, block: TaskContext.() -> Unit): ScheduledTask? =
+    scheduler.runDelayed(plugin, consumer(block), null, ticks(delay))
+
+fun Entity.runTaskTimer(plugin: Plugin, delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask? =
+    scheduler.runAtFixedRate(plugin, consumer(block), null, ticks(delay), ticks(period))
+
+// The thread that owns a place in the world (its region on Folia)
+
+/** Runs [block] on the next tick on the thread that owns this location's chunk. */
+fun Location.runTask(plugin: Plugin, block: TaskContext.() -> Unit): ScheduledTask =
+    plugin.server.regionScheduler.run(plugin, this, consumer(block))
+
+fun Location.runTaskLater(plugin: Plugin, delay: Long, block: TaskContext.() -> Unit): ScheduledTask =
+    plugin.server.regionScheduler.runDelayed(plugin, this, consumer(block), ticks(delay))
+
+fun Location.runTaskTimer(plugin: Plugin, delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
+    plugin.server.regionScheduler.runAtFixedRate(plugin, this, consumer(block), ticks(delay), ticks(period))

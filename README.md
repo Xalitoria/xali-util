@@ -47,7 +47,7 @@ All packages are under `mc.xalitoria.util`.
 
 | Package | Holds |
 |---|---|
-| `bukkit` | Scheduler helpers (`Plugin.runTask`, `runTaskTimer` and the other variants take a lambda that receives a `TaskContext`), permission helpers (`Permissible.hasAnyPermission` and others), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` and `getPlayer`. |
+| `bukkit` | Scheduler helpers that run on Paper and on Folia (see below), permission helpers (`Permissible.hasAnyPermission` and others), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` and `getPlayer`. |
 | `bukkit.placeholder` | `PlayerPlaceholder` and the time and world placeholders. |
 | `message` | `send`, `pass`, `info`, `warn` and `fail` for `CommandSender` and `Logger` (colored with `PASS_COLOR` and the others), `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `Pager` and `Placeholderable`. |
 | `config` | `YamlFile<T>`: a YAML file read and written through kaml. Missing files are created from the defaults, unknown keys are ignored, and defaults are written out. |
@@ -62,6 +62,28 @@ val config = YamlFile(dataPath.resolve("config.yml"), MainConfig.serializer(), :
 config.load()                       // writes the defaults when the file is missing
 config.data.language                // the current values
 ```
+
+**Scheduling on Paper and Folia**
+
+The Bukkit scheduler does not exist on Folia, where code must run on the thread that owns what it touches. The helpers
+in `mc.xalitoria.util.bukkit` use Paper's own global, region, entity and async schedulers, which Paper implements too,
+so the same call runs on both (on Paper everything but the async ones is the main thread, a tick later). Pick by what the
+code touches:
+
+| Touches | Use | Runs on |
+|---|---|---|
+| One player or entity | `entity.runTask(plugin) { }`, `runTaskLater(plugin, ticks)`, `runTaskTimer(plugin, delay, period)` | The entity's thread (its region on Folia). Does nothing if it is gone. |
+| The world at a place | `location.runTask(plugin) { }`, `runTaskLater`, `runTaskTimer` | The thread that owns that chunk. |
+| Neither (console commands, plugin state) | `plugin.runTask { }`, `runTaskLater(ticks)`, `runTaskTimer(delay, period)` | The main thread; on Folia the global region, which owns no players or blocks. |
+| No server state | `plugin.runTaskAsynchronously { }` and the `Later` and `Timer` variants | A worker thread. |
+
+The block receives a `TaskContext` (`cancel()`, `isCancelled`, `task`) and the call returns a Paper `ScheduledTask`, which
+is nullable for the entity variants. Delays and periods are in ticks, and a delay of 0 means one tick, as Folia takes no 0.
+Blocks of a repeating task run one at a time, and `cancel()` inside one stops it.
+
+> [!NOTE]
+> Before this, the helpers wrapped the Bukkit scheduler and returned a `BukkitTask`, which also gave a `taskId`. Callers
+> that kept the `BukkitTask` or read `taskId` need a change, so the next release needs a version bump.
 
 ## Development
 
