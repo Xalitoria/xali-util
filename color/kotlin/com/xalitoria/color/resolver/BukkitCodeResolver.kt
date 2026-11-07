@@ -8,7 +8,7 @@ import com.xalitoria.color.codeColorRegex
 /**
  * Formats: &C (0-f)
  */
-class BukkitCodeResolver: ColorResolver() {
+object BukkitCodeResolver: ColorResolver() {
     override fun legacy(text: String): String = text.replace(codeColorRegex) { match ->
         SECTION + match.groupValues[1]
     }

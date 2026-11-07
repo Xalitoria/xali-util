@@ -8,7 +8,7 @@ import com.xalitoria.color.bukkitColorRegex
 /**
  * Formats: &x&R&R&G&G&B&B, &x&R&G&B
  */
-class BukkitColorResolver: ColorResolver() {
+object BukkitColorResolver : ColorResolver() {
     override fun legacy(text: String): String = text.replace(bukkitColorRegex) { match ->
         Color[match.groupValues[1].replace("&", "")]!!.hexMojang()
     }

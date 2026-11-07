@@ -6,7 +6,7 @@ import com.xalitoria.color.codeDecorRegex
 /**
  * Formats: &k, &l, &m, &n, &o, &r
  */
-class BukkitDecorResolver: ColorResolver() {
+object BukkitDecorResolver : ColorResolver() {
     override fun legacy(text: String): String = text.replace(codeDecorRegex) { match ->
         SECTION.toString() + match.value[1]
     }

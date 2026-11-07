@@ -8,7 +8,7 @@ import com.xalitoria.color.namedColorRegex
 /**
  * Formats: {#name}, {#RRGGBB}, {#RGB}
  */
-class TemplateColorResolver: ColorResolver() {
+object TemplateColorResolver : ColorResolver() {
     override fun legacy(text: String): String = text.replace(namedColorRegex) { match ->
         Color[match.groupValues[1]]?.hexMojang() ?: match.value
     }

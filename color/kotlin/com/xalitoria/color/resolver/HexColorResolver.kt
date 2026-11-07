@@ -7,7 +7,7 @@ import com.xalitoria.color.hexColorRegex
 /**
  * Formats: &#RRGGBB, &#RGB
  */
-class HexColorResolver: ColorResolver() {
+object HexColorResolver : ColorResolver() {
     override fun legacy(text: String): String = text.replace(hexColorRegex) { match ->
         Color[match.groupValues[1]]?.hexMojang() ?: match.value
     }

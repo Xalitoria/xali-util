@@ -8,7 +8,7 @@ import com.xalitoria.color.namedColorGradientRegex
 /**
  * Formats: {#start>}text{#end<}, with {#color<>} between two gradients
  */
-class TemplateGradientResolver: ColorResolver() {
+object TemplateGradientResolver : ColorResolver() {
     override fun legacy(text: String): String = text.expandCmiGradientSeparators().replace(namedColorGradientRegex) { match ->
         match.groupValues[2].gradient(
             Color[match.groupValues[1]] ?: return@replace match.value,

@@ -11,6 +11,14 @@ package com.xalitoria.color
 import com.xalitoria.color.CodedColor.RESET
 import com.xalitoria.color.Color.Companion.ANSI_ESC
 import com.xalitoria.color.Color.Companion.ANSI_LINK
+import com.xalitoria.color.resolver.AllColorResolver
+import com.xalitoria.color.resolver.BukkitCodeResolver
+import com.xalitoria.color.resolver.BukkitColorResolver
+import com.xalitoria.color.resolver.BukkitDecorResolver
+import com.xalitoria.color.resolver.HexColorResolver
+import com.xalitoria.color.resolver.MojangCodeResolver
+import com.xalitoria.color.resolver.TemplateColorResolver
+import com.xalitoria.color.resolver.TemplateGradientResolver
 
 fun String.stripMatching(query: Color): String =
     replace(query.hexMojang(), "")
@@ -23,13 +31,13 @@ fun String.stripMatching(query: Color): String =
  */
 
 
-fun String.stripStyling(): String =
+inline fun String.stripStyling(): String =
     stripNamedColors().stripHexCodes().stripBukkitCodes()
 
 /**
  * STRIP CMI GRADIENTS
  */
-fun String.stripCmiGradients(): String = templateGradient.strip(this)
+inline fun String.stripCmiGradients(): String = TemplateGradientResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripCmiGradients(): List<String> =
     map { it.stripCmiGradients() }
 inline fun Array<String>.stripCmiGradients() =
@@ -38,7 +46,7 @@ inline fun Array<String>.stripCmiGradients() =
 /**
  * STRIP NAMED COLORS
  */
-fun String.stripNamedColors(): String = template.strip(this)
+inline fun String.stripNamedColors(): String = TemplateColorResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripNamedColors(): List<String> =
     map { it.stripNamedColors() }
 inline fun Array<String>.stripNamedColors() =
@@ -47,7 +55,7 @@ inline fun Array<String>.stripNamedColors() =
 /**
  * STRIP HEX CODES
  */
-fun String.stripHexCodes(): String = hex.strip(this)
+inline fun String.stripHexCodes(): String = HexColorResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripHexCodes(): List<String> =
     map { it.stripHexCodes() }
 inline fun Array<String>.stripHexCodes() =
@@ -56,7 +64,7 @@ inline fun Array<String>.stripHexCodes() =
 /**
  * STRIP BUKKIT CODES
  */
-fun String.stripBukkitCodes() =
+inline fun String.stripBukkitCodes(): String =
     stripBukkitHexCodes().stripColorCodes().stripDecorCodes()
 inline fun <T : Iterable<String>> T.stripBukkitCodes(): List<String> =
     map { it.stripBukkitCodes() }
@@ -66,7 +74,7 @@ inline fun Array<String>.stripBukkitCodes() =
 /**
  * STRIP BUKKIT HEX CODES
  */
-fun String.stripBukkitHexCodes(): String = bukkitColor.strip(this)
+inline fun String.stripBukkitHexCodes(): String = BukkitColorResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripBukkitHexCodes(): List<String> =
     map { it.stripBukkitHexCodes() }
 inline fun Array<String>.stripBukkitHexCodes() =
@@ -75,7 +83,7 @@ inline fun Array<String>.stripBukkitHexCodes() =
 /**
  * STRIP DECOR CODES
  */
-fun String.stripDecorCodes(): String = bukkitDecor.strip(this)
+inline fun String.stripDecorCodes(): String = BukkitDecorResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripDecorCodes(): List<String> =
     map { it.stripDecorCodes() }
 inline fun Array<String>.stripDecorCodes() =
@@ -84,7 +92,7 @@ inline fun Array<String>.stripDecorCodes() =
 /**
  * STRIP COLOR CODES
  */
-fun String.stripColorCodes(): String = bukkitCode.strip(this)
+inline fun String.stripColorCodes(): String = BukkitCodeResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripColorCodes(): List<String> =
     map { it.stripColorCodes() }
 inline fun Array<String>.stripColorCodes() =
@@ -93,8 +101,7 @@ inline fun Array<String>.stripColorCodes() =
 /**
  * STRIP MOJANG CODES
  */
-fun String.stripMojangCodes(): String =
-    replace(mojangCodeRegex, "")
+inline fun String.stripMojangCodes(): String = MojangCodeResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripMojangCodes(): List<String> =
     map { it.stripMojangCodes() }
 inline fun Array<String>.stripMojangCodes() =
@@ -105,13 +112,7 @@ inline fun Array<String>.stripMojangCodes() =
  *
  * @return the [String] without any color codes ("&C") and hex codes ("&#RRGGBB" and "&#RGB")
  */
-fun String.stripColors(): String =
-    stripNamedColors()
-        .stripHexCodes()
-        .stripBukkitHexCodes()
-        .stripColorCodes()
-        .stripDecorCodes()
-        .stripMojangCodes()
+inline fun String.stripColors(): String = AllColorResolver.strip(this)
 inline fun <T : Iterable<String>> T.stripColors(): List<String> =
     map { it.stripColors() }
 inline fun Array<String>.stripColors() =
@@ -128,7 +129,7 @@ inline fun Array<String>.stripColors() =
  * @return the [String] with "{#RRGGBB}", "{#RGB}" or "{#[NamedColor]}" applied
  * to minified mojang color codes ("&C" or "§x§R§R§G§G§B§B")
  */
-fun String.applyNamedColors(): String = template.legacy(this)
+inline fun String.applyNamedColors(): String = TemplateColorResolver.legacy(this)
 inline fun <T : Iterable<String>> T.applyNamedColors(): List<String> =
     map { it.applyNamedColors() }
 inline fun Array<String>.applyNamedColors() =
@@ -138,7 +139,7 @@ inline fun Array<String>.applyNamedColors() =
  * @return the [String] with all hex codes ("&amp;#RRGGBB" and "&amp;#RGB") applied
  * to mojang hex codes ("§x§R§R§G§G§B§B")
  */
-fun String.applyHexCodes(): String = hex.legacy(this)
+inline fun String.applyHexCodes(): String = HexColorResolver.legacy(this)
 inline fun <T : Iterable<String>> T.applyHexCodes(): List<String> =
     map { it.applyHexCodes() }
 inline fun Array<String>.applyHexCodes() =
@@ -147,7 +148,7 @@ inline fun Array<String>.applyHexCodes() =
 /**
  * @return the [String] with all color codes ("&C") applied to mojang color codes ("§C")
  */
-fun String.applyColorsAndDecor(): String =
+inline fun String.applyColorsAndDecor(): String =
     applyBukkitColors()
     .applyColorCodes()
     .applyDecorCodes()
@@ -159,7 +160,7 @@ inline fun Array<String>.applyColorsAndDecor() =
 /**
  * CONVERT BUKKIT COLORS
  */
-fun String.applyBukkitColors(): String = bukkitColor.legacy(this)
+inline fun String.applyBukkitColors(): String = BukkitColorResolver.legacy(this)
 inline fun <T : Iterable<String>> T.applyBukkitColors(): List<String> =
     map { it.applyBukkitColors() }
 inline fun Array<String>.applyBukkitColors() =
@@ -168,7 +169,7 @@ inline fun Array<String>.applyBukkitColors() =
 /**
  * CONVERT DECOR CODES
  */
-fun String.applyDecorCodes(): String = bukkitDecor.legacy(this)
+inline fun String.applyDecorCodes(): String = BukkitDecorResolver.legacy(this)
 inline fun <T : Iterable<String>> T.applyDecorCodes(): List<String> =
     map { it.applyDecorCodes() }
 inline fun Array<String>.applyDecorCodes() =
@@ -177,7 +178,7 @@ inline fun Array<String>.applyDecorCodes() =
 /**
  * CONVERT COLOR CODES
  */
-fun String.applyColorCodes(): String = bukkitCode.legacy(this)
+inline fun String.applyColorCodes(): String = BukkitCodeResolver.legacy(this)
 inline fun <T : Iterable<String>> T.applyColorCodes(): List<String> =
     map { it.applyColorCodes() }
 inline fun Array<String>.applyColorCodes() =
@@ -207,14 +208,10 @@ fun String.expandCmiGradientSeparators(): String =
  * @return the [String] with all [NamedColor] gradient codes ("{#color1>}{#color2<>}{#color3<}" etc.) applied
  * to simple color codes ("&#RRGGBB")
  */
-fun String.applyCmiGradients(): String = templateGradient.legacy(this)
+inline fun String.applyCmiGradients(): String = TemplateGradientResolver.legacy(this)
 
-fun String.applyColors(minify: Boolean = false) =
-    applyCmiGradients()
-    .applyNamedColors()
-    .applyHexCodes()
-    .applyColorsAndDecor()
-    .let { if (minify) it.minifyColors() else it }
+fun String.applyColors(minify: Boolean = false): String =
+    AllColorResolver.legacy(this).let { if (minify) it.minifyColors() else it }
 
 private inline fun String.colorMatches(): List<Triple<String, MatchResult, Int>> = (
     hexColorRegex.findAll(this).map { Triple("hex", it, it.range.first) } +

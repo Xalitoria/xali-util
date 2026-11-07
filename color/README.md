@@ -70,6 +70,26 @@ A color ends the decorations before it, as in legacy chat, with negations (`<!b>
 `<reset>` closes every open tag, so `<click:...>&b&lText &9&lMore</click>` would lose its click and print `</click>`.
 An explicit `&r` is still `<reset>`. A CMI gradient comes out as one color tag per character.
 
+### Resolvers
+
+Each format has a resolver in `com.xalitoria.color.resolver`, an `object` that knows three modes of one format:
+`legacy` (to `§` codes), `component` (to MiniMessage tags) and `strip`. A mode a resolver does not override returns the
+text. Each takes a `String`, a collection of strings or an array. The functions above are `inline` calls of them, so
+`"&#ff0000x".applyHexCodes()` is `HexColorResolver.legacy("&#ff0000x")`.
+
+| Resolver | Format |
+|---|---|
+| `BukkitCodeResolver`, `BukkitDecorResolver` | `&c`, `&l` |
+| `HexColorResolver` | `&#RRGGBB` |
+| `BukkitColorResolver` | `&x&R&R&G&G&B&B` |
+| `MojangCodeResolver` | `§c`, `§x§R§R§G§G§B§B` |
+| `TemplateColorResolver` | `{#name}` |
+| `TemplateGradientResolver` | `{#a>}text{#b<}` |
+| `AllColorResolver` | All of them, in the order that works: what `applyColors`, `componentColors` and `stripColors` do |
+
+From Java, an `object` is reached through `INSTANCE`: `HexColorResolver.INSTANCE.legacy("&#ff0000x")`. Kotlin does not
+allow `@JvmStatic` on an override, which is what each mode is.
+
 A MiniMessage tag in the input (`<bold>`, `<click:...>`) is left as it is, and an escaped `\<` counts as one character.
 
 The colors themselves are `Color` (an RGB value that can be mixed with another through Mixbox, with ANSI output), `CodedColor`
