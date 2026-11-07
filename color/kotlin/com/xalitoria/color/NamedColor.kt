@@ -1,8 +1,8 @@
 @file:Suppress("SpellCheckingInspection")
 
-package mc.xalitoria.color
+package com.xalitoria.color
 
-import mc.xalitoria.color.Color.Companion.ANSI_ESC
+import com.xalitoria.color.Color.Companion.ANSI_ESC
 
 /**
  * Named colors from https://www.zrips.net/cmi/hex-colors

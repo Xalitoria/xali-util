@@ -3,7 +3,7 @@
 **xali-color** is a small library that converts and strips Minecraft color formats in text: legacy `&` codes, hex
 colors, Bukkit and Mojang section-sign codes, CMI gradients and named colors. Its output is plain text or MiniMessage
 tags, so it can sit in front of any Adventure serializer, and it can produce ANSI escapes for the console. It has no
-server dependency, is published as `mc.xalitoria:color` and targets Java 8.
+server dependency, is published as `com.xalitoria:color` and targets Java 8.
 
 ## Installation
 
@@ -35,7 +35,7 @@ The artifact goes to `https://maven.xali.host/releases`. The credentials are rea
 ## Usage
 
 The functions are extensions on `String` (and, for the ones that build text, on collections of strings), in the package
-`mc.xalitoria.color`.
+`com.xalitoria.color`.
 
 ### Formats
 
@@ -77,7 +77,7 @@ The colors themselves are `Color` (an RGB value that can be mixed with another t
 
 ## Development
 
-Sources are under `color/kotlin/mc.xalitoria.color` (the folder name has dots, matching the package), tests under
+Sources are under `color/kotlin/com/xalitoria/color`, tests under
 `color/test`.
 
 ```console

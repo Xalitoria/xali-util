@@ -7,8 +7,8 @@ plugins {
     `maven-publish`
 }
 
-group = "mc.xalitoria"
-version = "0.1.2"
+group = "com.xalitoria"
+version = "0.2.0"
 
 dependencies {
     api(libs.mixbox)

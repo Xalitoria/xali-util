@@ -1,4 +1,4 @@
-package mc.xalitoria.color
+package com.xalitoria.color
 
 interface AnsiColor {
     val hexFg: Int

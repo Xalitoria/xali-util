@@ -1,8 +1,9 @@
-package mc.xalitoria.color
+package com.xalitoria.color
 
 import kotlin.text.RegexOption.DOT_MATCHES_ALL
 import kotlin.text.RegexOption.IGNORE_CASE
 
+const val CLEAR = "<!obf><!b><!st><!u><!i>"
 const val COLOR_DELIM = '&'
 const val SHADOW_DELIM = '^'
 const val SECTION = '\u00a7'

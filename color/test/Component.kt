@@ -1,4 +1,4 @@
-import mc.xalitoria.color.componentColors
+import com.xalitoria.color.componentColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

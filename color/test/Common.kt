@@ -1,6 +1,6 @@
 // am aware of how excessive this is, and half of these tests are an insult to my skills
 
-import mc.xalitoria.color.*
+import com.xalitoria.color.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.text.iterator

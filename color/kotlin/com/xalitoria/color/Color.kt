@@ -1,4 +1,4 @@
-package mc.xalitoria.color
+package com.xalitoria.color
 
 import com.scrtwpns.Mixbox
 import kotlin.math.roundToInt
