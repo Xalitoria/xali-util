@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 open class State(
     open val `true`: String? = "true",
     open val `false`: String? = "false",
-): Placeholderable {
+) : Placeholderable {
     fun get(state: Boolean, prefix: String = placeholderPrefix): String? =
         if (state) {
             `true`?.let { PASS_COLOR + it }

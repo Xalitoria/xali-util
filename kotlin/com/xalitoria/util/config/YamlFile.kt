@@ -2,11 +2,11 @@ package com.xalitoria.util.config
 
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlConfiguration
+import kotlinx.serialization.KSerializer
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
-import kotlinx.serialization.KSerializer
 
 class YamlFile<T>(
     private val path: Path,

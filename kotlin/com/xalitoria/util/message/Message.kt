@@ -34,7 +34,7 @@ fun String.toComponent(): Component =
     .componentColors()
     .let(MINI::deserialize)
 
-private fun CommandSender._send(message: String?, vararg replace: Any?) {
+private fun CommandSender.sendFormatted(message: String?, vararg replace: Any?) {
     message
         ?.formatArgs(*replace)
         ?.applyColors(true)
@@ -42,18 +42,17 @@ private fun CommandSender._send(message: String?, vararg replace: Any?) {
         ?.let(MINI::deserialize)
         ?.let(::sendMessage)
 }
-fun CommandSender.send(message: String, vararg replace: Any?) { _send(message, *replace) }
+fun CommandSender.send(message: String, vararg replace: Any?) { sendFormatted(message, *replace) }
 fun CommandSender.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }
 fun CommandSender.info(message: String, vararg replace: Any?) { send(INFO_COLOR + message, *replace) }
 fun CommandSender.warn(message: String, vararg replace: Any?) { send(WARN_COLOR + message, *replace) }
 fun CommandSender.fail(message: String, vararg replace: Any?) { send(FAIL_COLOR + message, *replace) }
 
-infix fun CommandSender.send(message: String?) { message?.let { _send(it) } }
+infix fun CommandSender.send(message: String?) { message?.let { sendFormatted(it) } }
 infix fun CommandSender.pass(message: String?) { message?.let(::pass) }
 infix fun CommandSender.info(message: String?) { message?.let(::info) }
 infix fun CommandSender.warn(message: String?) { message?.let(::warn) }
 infix fun CommandSender.fail(message: String?) { message?.let(::fail) }
-
 
 fun Logger.send(message: String, vararg replace: Any?) { message.formatArgs(*replace).toComponent().let(PLAIN::serialize).let(::info) }
 fun Logger.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }

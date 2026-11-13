@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.xalitoria"
-version = "0.3.0"
+version = "0.4.0"
 
 dependencies {
     api(kotlinx("coroutines-core"))
@@ -21,6 +21,15 @@ dependencies {
     api(libs.bundles.adventure)
 
     compileOnly(libs.paper.api)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.paper.api)
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // The library targets Java 11, but the Paper API it is tested against does not run on it.
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
 java {

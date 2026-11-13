@@ -6,7 +6,7 @@ class Pager<T>(
     val perPage: Int = 10,
     var currentPage: Int = 1,
     vararg val elements: T
-): Placeholderable {
+) : Placeholderable {
     init { require(perPage > 0) { "perPage must be greater than 0" } }
 
     val totalPages = if (elements.isEmpty()) 1 else ceil(elements.size.toFloat() / perPage).toInt()

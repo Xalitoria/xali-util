@@ -1,5 +1,7 @@
 package com.xalitoria.util.serial
 
+import com.xalitoria.util.bukkit.placeholder.placeholderable
+import com.xalitoria.util.message.Placeholderable
 import kotlinx.serialization.*
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
@@ -9,8 +11,6 @@ import kotlinx.serialization.descriptors.element
 import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import com.xalitoria.util.message.Placeholderable
-import com.xalitoria.util.bukkit.placeholder.placeholderable
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.World
@@ -75,7 +75,7 @@ data class LocationData(
     val coordinates: DoubleArray = DoubleArray(6),
     @SerialName("world-id")
     var worldId: UniqueId? = null,
-): Placeholderable {
+) : Placeholderable {
 
     @SerialName("world-name")
     var worldName: String? = null
@@ -127,8 +127,8 @@ data class LocationData(
 
     var pitch: Float
         get() {
-            return if (rotX == 0.0F && rotZ == 0.0F) { if (rotY > 0) -90 else 90 }
-            else { atan(-rotY.div(sqrt(rotX*rotX + rotZ*rotZ))).times(RADIANS_TO_DEGREES) }.toFloat()
+            if (rotX == 0.0F && rotZ == 0.0F) return if (rotY > 0) -90F else 90F
+            return atan(-rotY.div(sqrt(rotX * rotX + rotZ * rotZ))).times(RADIANS_TO_DEGREES).toFloat()
         }
         set(v) = setDirection(pitchDeg = v)
 

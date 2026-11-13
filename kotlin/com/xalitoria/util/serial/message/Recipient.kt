@@ -1,11 +1,11 @@
 package com.xalitoria.util.serial.message
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import com.xalitoria.util.bukkit.SenderPlayer
 import com.xalitoria.util.bukkit.TargetPlayer
-import com.xalitoria.util.message.send
 import com.xalitoria.util.bukkit.placeholder.PlayerPlaceholder
+import com.xalitoria.util.message.send
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 @Serializable
 open class Recipient(

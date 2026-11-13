@@ -1,5 +1,3 @@
-@file:Suppress("NOTHING_TO_INLINE", "unused")
-
 package com.xalitoria.util.serial
 
 import kotlinx.serialization.KSerializer

@@ -1,7 +1,10 @@
 package com.xalitoria.util.bukkit
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.completeWith
 import org.bukkit.Location
+import org.bukkit.command.CommandSender
 import org.bukkit.entity.Entity
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.TimeUnit
@@ -15,6 +18,7 @@ import java.util.function.Consumer
  * Which to use:
  *  - [Entity] helpers: anything that reads or changes one player or entity. On Folia that is the region it is in.
  *  - [Location] helpers: anything that reads or changes the world at a place (blocks, chunks, spawning).
+ *  - `CommandSender` helpers (`runOwned`): the same for the sender of a command, who may be the console.
  *  - `Plugin` helpers: what belongs to neither, such as console commands, and on Paper the main thread. On Folia this
  *    is the global region, which does not own any player or block.
  *  - `...Asynchronously`: work that touches no server state, off the server's threads.
@@ -57,7 +61,13 @@ fun Plugin.runTaskLaterAsynchronously(delay: Long, block: TaskContext.() -> Unit
     else server.asyncScheduler.runDelayed(this, consumer(block), millis(delay), TimeUnit.MILLISECONDS)
 
 fun Plugin.runTaskTimerAsynchronously(delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
-    server.asyncScheduler.runAtFixedRate(this, consumer(block), millis(delay).coerceAtLeast(1), millis(ticks(period)), TimeUnit.MILLISECONDS)
+    server.asyncScheduler.runAtFixedRate(
+        this,
+        consumer(block),
+        millis(delay).coerceAtLeast(1),
+        millis(ticks(period)),
+        TimeUnit.MILLISECONDS,
+    )
 
 // The thread that owns an entity or player (its region on Folia)
 
@@ -85,3 +95,25 @@ fun Location.runTaskLater(plugin: Plugin, delay: Long, block: TaskContext.() -> 
 
 fun Location.runTaskTimer(plugin: Plugin, delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
     plugin.server.regionScheduler.runAtFixedRate(plugin, this, consumer(block), ticks(delay), ticks(period))
+
+// Who the code is for
+
+/**
+ * Runs [block] on the thread that owns this sender: a player's own region on Folia, the main thread on Paper. For the
+ * console, and for anyone who isn't an entity, it is the global region. A player who has left by then is skipped.
+ */
+fun CommandSender.runOwned(plugin: Plugin, block: () -> Unit) {
+    if (this is Entity) runTask(plugin) { block() } else plugin.runTask { block() }
+}
+
+/** [runOwned] after [ticks] ticks. */
+fun CommandSender.runOwnedLater(plugin: Plugin, ticks: Long, block: () -> Unit) {
+    if (this is Entity) runTaskLater(plugin, ticks) { block() } else plugin.runTaskLater(ticks) { block() }
+}
+
+/** Runs [block] on the global region and returns what it returns, or throws what it threw. */
+suspend fun <T> Plugin.onGlobalThread(block: () -> T): T {
+    val result = CompletableDeferred<T>()
+    runTask { result.completeWith(runCatching(block)) }
+    return result.await()
+}
