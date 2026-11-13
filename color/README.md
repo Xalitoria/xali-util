@@ -5,7 +5,18 @@ colors, Bukkit and Mojang section-sign codes, CMI gradients and named colors. It
 tags, so it can sit in front of any Adventure serializer, and it can produce ANSI escapes for the console. It has no
 server dependency, is published as `com.xalitoria:color` and targets Java 8.
 
+## Contents
+
+- [Installation](#installation)
+- [Usage](#usage): [Formats](#formats), [Functions](#functions), [Resolvers](#resolvers)
+- [Development](#development)
+- [See also](#see-also)
+
 ## Installation
+
+### Requirements
+
+Java 8 or later. The library depends on Mixbox (color mixing) and Adventure; neither needs a server.
 
 [`util`](../util/README.md) uses `color` as a published artifact (`libs.xalicraft.color` in `xali-gradle/libs.versions.toml`), and the
 plugins reach it through `util`.
@@ -97,8 +108,8 @@ The colors themselves are `Color` (an RGB value that can be mixed with another t
 
 ## Development
 
-Sources are under `color/kotlin/com/xalitoria/color`, tests under
-`color/test`.
+Sources are under `color/kotlin/com/xalitoria/color` (the functions, `Color`, `CodedColor` and `NamedColor` at the top,
+the resolvers in `resolver/`), tests under `color/test`.
 
 ```console
 user $ ./gradlew :color:test
@@ -112,7 +123,21 @@ user $ ./gradlew :color:test
 `color` targets Java 8, so avoid APIs newer than that. `NamedColor.kt` is a large table of names; add a name there
 rather than in callers.
 
+**Changing a conversion**
+
+1. Change the resolver of the format, not the extension function that calls it.
+2. Run `:color:test`. A golden test pins what every conversion does, so a failure shows what changed in the output.
+   Update the expected text only when the change is meant, and say so in the commit message: plugins see it at the next
+   release.
+3. Document a new format in [Formats](#formats), and release `color` before `util`, see [Releasing](../README.md#releasing).
+
 ## See also
 
 - [util](../util/README.md) — builds on `color` for messages
 - [XaliChat](../chat/README.md#formatting-syntax) — the syntax as players see it
+- [Root README](../README.md#releasing) — publishing and pins
+
+## External resources
+
+- [MiniMessage format](https://docs.advntr.dev/minimessage/format.html) — the tags the `component...` functions write
+- [Mixbox](https://github.com/scrtwpns/mixbox) — the pigment mixing behind `Color`
