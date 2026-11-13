@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.xalitoria"
-version = "0.4.0"
+version = "0.5.0"
 
 dependencies {
     api(kotlinx("coroutines-core"))

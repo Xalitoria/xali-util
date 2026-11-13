@@ -1,0 +1,111 @@
+package com.xalitoria.util.message
+
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Named, localized values for a message: `{player}`, `{amount|number}`, `{time|duration}`, `{count|plural:hour,hours}`. A message
+ * is a template in the language file, and what fills it is up to the language: the [locale] writes numbers and dates, [words]
+ * the lengths of time, and the template itself says where a plural or a format goes, so a translation can reorder all of it.
+ *
+ * ```kotlin
+ * val text = LocalizedPlaceholders(locale, words).with("player", name).with("time", seconds).fill("{player} played {time|duration}")
+ * ```
+ *
+ * A value is set with [with] (this object is not changed; a new one is returned). A name that has no value is left as written,
+ * so `{0}` and the positional [formatArgs] still work in the same message. It is a [Placeholderable] too, so it can stand where
+ * one is asked for, and a [prefix] puts its names under one (`{player_name}`).
+ *
+ * | Format | Value | Writes |
+ * |---|---|---|
+ * | *(none)* | anything | `toString()` |
+ * | `number`, `number:2` | a number | grouped by the locale, with at most that many decimals (default 0 for whole numbers, 2 otherwise) |
+ * | `duration` | seconds | [TimeWords.duration] |
+ * | `duration:ms` | milliseconds | the same |
+ * | `plural:one,other` | a number | the first for 1, the second for all else |
+ * | `date:yyyy-MM-dd` | milliseconds since the epoch, or an [Instant] | in UTC, in the locale's names; the default pattern is `yyyy-MM-dd` |
+ * | `upper`, `lower` | anything | in the locale's case |
+ */
+class LocalizedPlaceholders private constructor(
+    val locale: Locale,
+    val words: TimeWords,
+    private val values: Map<String, Any?>,
+) : Placeholderable {
+    constructor(locale: Locale = Locale.ROOT, words: TimeWords = TimeWords()) : this(locale, words, emptyMap())
+
+    /** A copy that also has [name] set to [value]. */
+    fun with(name: String, value: Any?): LocalizedPlaceholders = LocalizedPlaceholders(locale, words, values + (name to value))
+
+    /** A copy with every `name to value` of [pairs] set. */
+    fun with(vararg pairs: Pair<String, Any?>): LocalizedPlaceholders = LocalizedPlaceholders(locale, words, values + pairs)
+
+    /** [template] with every placeholder it has a value for filled in. */
+    fun fill(template: String, prefix: String = ""): String = PATTERN.replace(template) { match ->
+        val name = match.groupValues[1]
+        if (!name.startsWith(prefix)) return@replace match.value
+        val key = name.removePrefix(prefix)
+        if (key !in values) return@replace match.value
+        format(values[key], match.groupValues[2], match.groups[3]?.value) ?: match.value
+    }
+
+    override fun setPlaceholders(message: String, prefix: String): String = fill(message, prefix)
+
+    private fun format(value: Any?, format: String, argument: String?): String? = when (format) {
+        "" -> value.toString()
+        "number" -> number(value, argument)
+        "duration" -> words.duration(seconds(value, argument), locale)
+        "plural" -> plural(value, argument)
+        "date" -> date(value, argument)
+        "upper" -> value.toString().uppercase(locale)
+        "lower" -> value.toString().lowercase(locale)
+        else -> null
+    }
+
+    private fun number(value: Any?, argument: String?): String {
+        val n = value as? Number ?: return value.toString()
+        val whole = n is Long || n is Int || n is Short || n is Byte
+        return NumberFormat.getNumberInstance(locale).also {
+            it.maximumFractionDigits = argument?.toIntOrNull()?.coerceIn(0, MAX_DECIMALS) ?: if (whole) 0 else 2
+        }.format(n)
+    }
+
+    private fun seconds(value: Any?, unit: String?): Long {
+        val n = (value as? Number)?.toLong() ?: return 0
+        return if (unit == "ms") n / 1000 else n
+    }
+
+    private fun plural(value: Any?, argument: String?): String {
+        val forms = argument?.split(',')?.map { it.trim() }.orEmpty()
+        if (forms.size < 2) return value.toString()
+        val n = (value as? Number)?.toDouble() ?: return value.toString()
+        return if (n == 1.0) forms[0] else forms[1]
+    }
+
+    private fun date(value: Any?, argument: String?): String {
+        val instant = when (value) {
+            is Instant -> value
+            is Number -> Instant.ofEpochMilli(value.toLong())
+            else -> return value.toString()
+        }
+        return try {
+            DateTimeFormatter.ofPattern(argument ?: "yyyy-MM-dd", locale).withZone(ZoneOffset.UTC).format(instant)
+        } catch (e: IllegalArgumentException) {
+            value.toString()
+        }
+    }
+
+    private companion object {
+        const val MAX_DECIMALS = 8
+
+        /** `{name}`, `{name|format}` or `{name|format:argument}`. */
+        val PATTERN = Regex("""\{([A-Za-z0-9_.]+)(?:\|([a-z]+)(?::([^}]*))?)?\}""")
+    }
+}
+
+/** [message] with [placeholders] filled in, sent as [send] does. */
+fun org.bukkit.command.CommandSender.send(message: String, placeholders: LocalizedPlaceholders) {
+    send(placeholders.fill(message))
+}

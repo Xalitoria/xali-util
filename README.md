@@ -4,7 +4,19 @@
 files, kotlinx.serialization serializers for Bukkit and JDK types, and Brigadier command helpers. It is published as
 `com.xalitoria:util` and targets Java 11.
 
+## Contents
+
+- [Installation](#installation)
+- [Usage](#usage), with the packages, reading a configuration file and scheduling on Paper and Folia
+- [Development](#development)
+- [See also](#see-also)
+
 ## Installation
+
+### Requirements
+
+- Java 11 or later at run time. The Paper-specific helpers need the Paper API on the classpath (`compileOnly`).
+- `kotlinx.serialization`, kaml, coroutines and Adventure come with the library (`api`).
 
 ### Using the library
 
@@ -34,12 +46,16 @@ After a release, raise the version in `xali-gradle/libs.versions.toml`.
 
 ### Publishing
 
+Publish `color` first: the pom of `util` names the `color` version it was built against.
+
 ```console
 user $ ./gradlew :util:publish
 ```
 
 The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
-`MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`.
+`MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`. A release can be overwritten,
+but a server that already downloaded it keeps its copy until `libraries/com/xalitoria/util/<version>` is deleted. Then raise
+`xalicraft-util` in `xali-gradle/libs.versions.toml`.
 
 ## Usage
 
@@ -49,11 +65,39 @@ All packages are under `com.xalitoria.util`.
 |---|---|
 | `bukkit` | Scheduler helpers that run on Paper and on Folia (see below), `Plugin.coroutineScope()` and `Plugin.runConsoleCommand()`, permission helpers (`Permissible.hasAnyPermission` and others), player lookup (`Server.findOnlinePlayer`, `findKnownPlayer`, `OfflinePlayer.nameOrId`), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse`, `getPlayer`, `suggestMatching` and `Commands.register(plugin, ...)`, which warns about a command name that another plugin holds. |
 | `bukkit.placeholder` | `PlayerPlaceholder` and the time and world placeholders. |
-| `message` | `send`, `pass`, `info`, `warn` and `fail` for `CommandSender` and `Logger` (colored with `PASS_COLOR` and the others), `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()` (text that shows as written when it is a message argument), `Pager` and `Placeholderable`. |
+| `message` | `send`, `pass`, `info`, `warn` and `fail` for `CommandSender` and `Logger` (colored with `PASS_COLOR` and the others), `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()` (text that shows as written when it is a message argument), `Pager`, `Placeholderable`, and `LocalizedPlaceholders` and `TimeWords`, the named and localized values below. |
 | `config` | `YamlFile<T>`: a YAML file read and written through kaml. Missing files are created from the defaults, unknown keys are ignored, and defaults are written out. |
 | `config` (database) | `DatabaseConfig`: the `database` section of a plugin's configuration (type, table prefix, SQLite file, MariaDB/MySQL login), with `DatabaseType`, the `DatabaseSettings` interface for plugins that add settings of their own, and the JDBC URL and driver class of a server. It only holds settings; connecting is up to the plugin. |
 | `serial` | Serializers for `BigDecimal`, `Location`, `Vector` and `UUID`, and `message` (`State`, `Recipient`, `StringList`) for configurable messages. |
 | `kotlin` | Collection helpers such as `toggle` and `stringFilter`, and `parseDuration(key, text)`, which reads `30s`, `5m` or `1h 30m` from a configuration file and names the setting when it is wrong. |
+
+**Filling a message**
+
+`formatArgs` fills `{0}`, `{1}`. For named values that a language can format and reorder, use `LocalizedPlaceholders`: it has a locale and the
+`TimeWords` of the language file, and a template says how each value is written.
+
+```kotlin
+val placeholders = LocalizedPlaceholders(localeOf(config.language), messages.words)
+    .with("player", name).with("votes", 1234L).with("played", 3900L)
+
+placeholders.fill("{player} has {votes|number} {votes|plural:vote,votes} and played {played|duration}")
+// en-us: "Steve has 1,234 votes and played 1 hour 5 minutes"
+// de-de, with German TimeWords: "Steve has 1.234 votes and played 1 Stunde, 5 Minuten"
+```
+
+| Format | Value | Writes |
+|---|---|---|
+| *(none)* | anything | `toString()` |
+| `number`, `number:2` | a number | grouped by the locale, with at most that many decimals |
+| `duration`, `duration:ms` | seconds, milliseconds | the words of `TimeWords`, "1 hour 5 minutes" |
+| `plural:one,other` | a number | the first for 1, the second otherwise |
+| `date`, `date:pattern` | milliseconds or an `Instant` | in UTC, with the locale's names; the default is `yyyy-MM-dd` |
+| `upper`, `lower` | anything | in the locale's case |
+
+A name without a value, and an unknown format, are left as written, so `{0}` still works in the same message. `LocalizedPlaceholders` is
+a `Placeholderable`, with a prefix for the names. `TimeWords` is what a language file holds for the units of a time (`day`,
+`days`... and the `separator`); XaliPlaytime, XaliRefer and XaliRedeem use it as their `words`, and XaliVote fills its messages with
+`LocalizedPlaceholders`.
 
 **Reading a configuration file**
 
@@ -89,12 +133,32 @@ region with `plugin.onGlobalThread { }`, which returns what the block returns.
 
 ## Development
 
-Sources are under `util/kotlin` and tests under `util/test`; `./gradlew :util:test` runs them. They cover what needs no
-server, such as the parsing, the filtering and the pager. `util` is a plain Java 11 library, so avoid APIs newer than Java
-11 (its tests run on Java 25, which the Paper API needs). Every plugin uses the public helpers, so keep names and
-signatures stable: the plugins see a change only after a release and a version bump.
+Sources are under `util/kotlin/com/xalitoria/util` and tests under `util/test`, one directory per package listed in
+[Usage](#usage).
+
+```console
+user $ ./gradlew :util:test
+```
+
+The tests cover what needs no server, such as the parsing, the filtering and the pager. `util` is a plain Java 11 library,
+so avoid APIs newer than Java 11 (its tests run on Java 25, which the Paper API needs). Every plugin uses the public
+helpers, so keep names and signatures stable: the plugins see a change only after a release and a version bump.
+
+**Adding a helper**
+
+1. Put it in the package that matches what it touches (`bukkit` for server types, `message` for text, `config` for files).
+2. A helper that touches players or the world goes through the schedulers of `bukkit`, never the Bukkit scheduler,
+   which Folia does not have.
+3. Add a test that needs no server, and a row to the table above when it is a new area.
+4. Release it, see [Releasing](../README.md#releasing), and raise the pin.
 
 ## See also
 
 - [color](../color/README.md) — the color library `util` builds on
 - [Gradle plugin](../xali-gradle/README.md) — how `api(...)` libraries are loaded
+- [Root README](../README.md#releasing) — publishing and pins
+
+## External resources
+
+- [Paper scheduling](https://docs.papermc.io/paper/dev/scheduler/) — the schedulers the helpers wrap
+- [kaml](https://github.com/charleskorn/kaml) — the YAML library behind `YamlFile`
