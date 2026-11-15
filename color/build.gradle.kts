@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import mc.xalitoria.gradle.repo.reposilite
 
 plugins {
     kotlin("jvm")
@@ -28,15 +27,4 @@ java {
 kotlin {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
     jvmToolchain(8)
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("mavenJava") {
-            from(components["java"])
-        }
-    }
-    repositories {
-        reposilite(project, "https://maven.xali.host/releases")
-    }
 }
