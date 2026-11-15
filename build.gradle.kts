@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import mc.xalitoria.gradle.repo.*
 
 plugins {
     kotlin("jvm")
@@ -12,10 +11,10 @@ group = "com.xalitoria"
 version = "0.5.0"
 
 dependencies {
-    api(kotlinx("coroutines-core"))
-    api(kotlinx("serialization-core"))
-    api(kotlinx("serialization-json"))
-    api(kotlinx("datetime"))
+    api(libs.kotlinx.coroutines)
+    api(libs.kotlinx.serialization.core)
+    api(libs.kotlinx.serialization)
+    api(libs.kotlinx.datetime)
     api(libs.xalicraft.color)
     api(libs.kaml)
     api(libs.bundles.adventure)
@@ -44,20 +43,4 @@ java {
 kotlin {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
     jvmToolchain(11)
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("mavenJava") {
-            from(components["java"])
-        }
-    }
-    repositories {
-        maven("https://maven.xali.host/releases") {
-            credentials {
-                username = System.getenv("MAVEN_USER") ?: project.findProperty("maven.user") as? String
-                password = System.getenv("MAVEN_TOKEN") ?: project.findProperty("maven.token") as? String
-            }
-        }
-    }
 }
