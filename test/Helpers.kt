@@ -1,3 +1,5 @@
+import com.xalitoria.util.bukkit.CommandResult
+import com.xalitoria.util.bukkit.placeholder.placeholderable
 import com.xalitoria.util.kotlin.parseDuration
 import com.xalitoria.util.kotlin.stringFilter
 import com.xalitoria.util.kotlin.toggle
@@ -66,6 +68,18 @@ class Collections {
     }
 
     @Test
+    fun `toggle leaves the collection in the state it returns`() {
+        val list = mutableListOf("a")
+        assertTrue(list.toggle("a", state = true))
+        assertEquals(["a"], list)
+        list += "a"
+        assertFalse(list.toggle("a", state = false))
+        assertTrue(list.isEmpty())
+        assertTrue(list.toggle("a", state = true))
+        assertEquals(["a"], list)
+    }
+
+    @Test
     fun `a short query matches the start and a longer one anywhere`() {
         val names = ["Steve", "Alex", "Stella", "Esteban"]
         assertEquals(["Steve", "Stella"], names.stringFilter("s"))
@@ -99,5 +113,23 @@ class Parsing {
         assertEquals("00000000-0000-4000-8000-000000000000", "00000000-0000-4000-8000-000000000000".toUuidOrNull().toString())
         assertNull("1x".toBigDecimalOrNull())
         assertEquals(BigDecimal("1.50"), "1.50".toBigDecimalOrNull())
+    }
+}
+
+class CommandResults {
+    @Test
+    fun `a pass is Brigadier's success and a fail is none`() {
+        assertEquals(com.mojang.brigadier.Command.SINGLE_SUCCESS, CommandResult.PASS())
+        assertEquals(0, CommandResult.FAIL())
+    }
+}
+
+class TimePlaceholders {
+    @Test
+    fun `the hours are what is left of the day`() {
+        // A day and an hour.
+        assertEquals("1 1", 90_000_000L.placeholderable.setPlaceholders("{time_duration_days} {time_duration_hours}", "time_"))
+        // The total is the whole of it.
+        assertEquals("25", 90_000_000L.placeholderable.setPlaceholders("{time_hours}", "time_"))
     }
 }

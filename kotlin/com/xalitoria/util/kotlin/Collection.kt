@@ -1,8 +1,17 @@
 package com.xalitoria.util.kotlin
 
+/**
+ * Puts [element] in this collection when [state] is `true`, takes it out when `false`, and does the other of the two
+ * than what it is now when `null`. The result is the state asked for, which is also whether the element is in it: it is
+ * added only if it is not there already, and all of its copies are removed from a list that held several.
+ */
 fun <T> MutableCollection<T>.toggle(element: T, state: Boolean? = null): Boolean {
     val result = state ?: !contains(element)
-    if (result) add(element) else remove(element)
+    if (result) {
+        if (!contains(element)) add(element)
+    } else {
+        while (remove(element)) continue
+    }
     return result
 }
 

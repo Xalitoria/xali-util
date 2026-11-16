@@ -22,7 +22,7 @@ val Long.placeholderable get() = object : Placeholderable {
                     "months" -> duration.inWholeDays.mod(365).div(30)
                     "weeks" -> duration.inWholeDays.mod(30).div(7)
                     "days" -> duration.inWholeDays
-                    "hours" -> duration.inWholeHours.mod(60)
+                    "hours" -> duration.inWholeHours.mod(24)
                     "minutes" -> duration.inWholeMinutes.mod(60)
                     "seconds" -> duration.inWholeSeconds.mod(60)
                     "ticks" -> duration.inWholeMilliseconds.div(50).mod(20)

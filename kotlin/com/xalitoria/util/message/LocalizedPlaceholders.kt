@@ -1,6 +1,7 @@
 package com.xalitoria.util.message
 
 import java.text.NumberFormat
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -93,6 +94,9 @@ class LocalizedPlaceholders private constructor(
         return try {
             DateTimeFormatter.ofPattern(argument ?: "yyyy-MM-dd", locale).withZone(ZoneOffset.UTC).format(instant)
         } catch (e: IllegalArgumentException) {
+            value.toString()
+        } catch (e: DateTimeException) {
+            // A pattern that is fine but cannot print this value, such as a one-character field for the hour 12.
             value.toString()
         }
     }

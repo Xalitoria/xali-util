@@ -51,6 +51,8 @@ class LocalizedPlaceholdersTest {
         assertEquals("02.01.1970", german.with("d", 86_400_000L).fill("{d|date:dd.MM.yyyy}"))
         // A pattern that is not one leaves the value as it is.
         assertEquals("86400000", english.with("d", 86_400_000L).fill("{d|date:bbbbbbbbbb}"))
+        // A pattern that is fine but cannot print the value (a one-character field for the hour 12) does the same.
+        assertEquals("43200000", english.with("d", 43_200_000L).fill("{d|date:pH}"))
     }
 
     @Test

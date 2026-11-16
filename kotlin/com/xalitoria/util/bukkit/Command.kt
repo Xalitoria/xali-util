@@ -12,11 +12,12 @@ import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSele
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.CompletableFuture
 
-enum class CommandResult {
-    PASS,
-    FAIL;
+/** What a command returns to Brigadier, which counts `1` ([com.mojang.brigadier.Command.SINGLE_SUCCESS]) as success and `0` as none. */
+enum class CommandResult(private val value: Int) {
+    PASS(1),
+    FAIL(0);
 
-    operator fun invoke(): Int = ordinal
+    operator fun invoke(): Int = value
 }
 
 inline fun <S, T : ArgumentBuilder<S, T>> ArgumentBuilder<S, T>.nextArg(crossinline builder: () -> ArgumentBuilder<S, *>): T =
