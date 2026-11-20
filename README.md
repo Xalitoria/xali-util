@@ -64,7 +64,7 @@ All packages are under `com.xalitoria.util`.
 | Package | Holds |
 |---|---|
 | `bukkit` | Scheduler helpers that run on Paper and on Folia (see below), `Plugin.coroutineScope()` and `Plugin.runConsoleCommand()`, permission helpers (`Permissible.hasAnyPermission` and others), player lookup (`Server.findOnlinePlayer`, `findKnownPlayer`, `OfflinePlayer.nameOrId`), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` (with `CommandResult.PASS()` as `1`, Brigadier's success, and `FAIL()` as `0`), `getPlayer`, `suggestMatching` and `Commands.register(plugin, ...)`, which warns about a command name that another plugin holds. |
-| `bukkit.placeholder` | `PlayerPlaceholder` and the time and world placeholders. |
+| `bukkit.placeholder` | `PlayerPlaceholder` and the player, time and world placeholders, see [Player placeholders](#player-placeholders). |
 | `message` | `send`, `pass`, `info`, `warn` and `fail` for `CommandSender` and `Logger` (colored with `PASS_COLOR` and the others), `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()` (text that shows as written when it is a message argument), `Pager`, `Placeholderable`, and `LocalizedPlaceholders` and `TimeWords`, the named and localized values below. |
 | `config` | `YamlFile<T>`: a YAML file read and written through kaml. Missing files are created from the defaults, unknown keys are ignored, and defaults are written out. |
 | `config` (database) | `DatabaseConfig`: the `database` section of a plugin's configuration (type, table prefix, SQLite file, MariaDB/MySQL login), with `DatabaseType`, the `DatabaseSettings` interface for plugins that add settings of their own, and the JDBC URL and driver class of a server. It only holds settings; connecting is up to the plugin. |
@@ -98,6 +98,42 @@ A name without a value, and an unknown format, are left as written, so `{0}` sti
 a `Placeholderable`, with a prefix for the names. `TimeWords` is what a language file holds for the units of a time (`day`,
 `days`... and the `separator`); XaliPlaytime, XaliRefer and XaliRedeem use it as their `words`, and XaliVote fills its messages with
 `LocalizedPlaceholders`.
+
+**Player placeholders**
+
+`player.placeholderable.setPlaceholders(text)` fills `{player_<name>}` (with another prefix, `setPlaceholders(text, "target_")`), and
+`PlayerPlaceholder.set(player, text)` does it through the replaceable `parser`. The names are those of PlaceholderAPI's Player
+expansion (`%player_<name>%`), so a text moves between the two. A value is only worked out when the text uses it, a name that is not
+known is left as written, and a value that is not there is empty. Booleans are `true` or `false`. Call it on the player's thread.
+
+| Group | Names |
+|---|---|
+| Who | `name`, `display_name` (`displayname`), `display_name_plain`, `list_name`, `custom_name`, `uuid`, `uuid_dashed` (`unique_id`), `ip`, `game_mode` (`gamemode`), `locale`, `locale_short`, `locale_country`, `locale_display_country`, `locale_display_name`, `client_brand` |
+| Where | `world`, `world_type`, `x`, `y`, `z`, `x_long`, `y_long`, `z_long`, `yaw`, `pitch`, `direction`, `direction_xz`, `biome`, `biome_capitalized`, `light_level`, `block_underneath`, `compass_x`, `compass_y`, `compass_z`, `compass_world`, and `location_*` |
+| Health | `health`, `health_rounded`, `health_scale`, `health_boost`, `has_health_boost`, `max_health`, `max_health_rounded`, `absorption`, `last_damage`, `food_level`, `saturation`, `max_air`, `remaining_air`, `no_damage_ticks`, `max_no_damage_ticks`, `has_potioneffect_<effect>` |
+| Experience | `level`, `exp`, `exp_to_level`, `current_exp`, `total_exp` |
+| State | `is_flying`, `is_sneaking`, `is_sprinting`, `is_on_ground`, `is_sleeping`, `is_conversing`, `is_dead`, `is_leashed`, `is_inside_vehicle`, `allow_flight`, `can_pickup_items`, `walk_speed`, `fly_speed`, `sleep_ticks`, `has_permission_<permission>` |
+| Items | `item_in_hand`, `item_in_hand_name`, `item_in_hand_data`, `item_in_hand_durability`, `item_in_hand_level_<enchantment>`, the same for `item_in_offhand`, `armor_<helmet,chestplate,leggings,boots>_<name,data,durability>`, `has_empty_slot`, `empty_slots` |
+| Time | `time`, `time_offset`, `world_time`, `world_time_12`, `world_time_24`, `thunder_duration`, `weather_duration`, `ticks_lived`, `seconds_lived`, `minutes_lived` |
+| Connection | `ping`, `colored_ping`, `ping_<player>`, `colored_ping_<player>` (0 for a player who is not online) |
+
+`offlinePlayer.placeholderable` has the ones that a player who is not online has too: `name`, `uuid`, `uuid_dashed`, `has_played_before`,
+`online`, `is_whitelisted`, `is_banned`, `is_op`, `first_join` (`first_played`, in milliseconds), `first_join_date`
+(`first_played_formatted`, `MM/dd/yy HH:mm:ss` in the server's time zone), `last_join`, `last_join_date` (and `last_played`,
+`last_played_formatted`) and `bed_x`, `bed_y`, `bed_z` and `bed_world`.
+
+Where the names were here before this list was made, they keep what they had, so a text that uses them does not change:
+
+| Name | Here | PlaceholderAPI |
+|---|---|---|
+| `uuid` | Without dashes (`uuid_dashed` has them). | With dashes. |
+| `absorption` | The amount, `0.0`. | A whole number. |
+| `locale` | The language tag, `en-US`. | `en_US`. |
+| `total_exp` | The points the player has now (also `current_exp`). | The total they ever earned. |
+| `colored_ping` | Green up to 50 ms, yellow up to 100, red above; written with `§` codes. | The same, with colors and limits from its configuration. |
+| `*_date` | `MM/dd/yy HH:mm:ss`, empty for a player who never played. | The pattern of its configuration. |
+
+`server` and `servername` are not here, as PlaceholderAPI only answers them with a note that they moved.
 
 **Reading a configuration file**
 
@@ -140,7 +176,8 @@ Sources are under `util/kotlin/com/xalitoria/util` and tests under `util/test`, 
 user $ ./gradlew :util:test
 ```
 
-The tests cover what needs no server, such as the parsing, the filtering and the pager. `util` is a plain Java 11 library,
+The tests cover what needs no server, such as the parsing, the filtering, the pager and what the player placeholders write
+(`PlayerPlaceholders`: directions, the clock, the ping color, dates and how names are found in a text). `util` is a plain Java 11 library,
 so avoid APIs newer than Java 11 (its tests run on Java 25, which the Paper API needs). Every plugin uses the public
 helpers, so keep names and signatures stable: the plugins see a change only after a release and a version bump.
 
