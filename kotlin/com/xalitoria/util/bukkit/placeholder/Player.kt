@@ -2,6 +2,7 @@ package com.xalitoria.util.bukkit.placeholder
 
 import com.xalitoria.util.bukkit.SenderPlayer
 import com.xalitoria.util.bukkit.TargetPlayer
+import com.xalitoria.util.bukkit.isVisibleTo
 import com.xalitoria.util.message.PLAIN
 import com.xalitoria.util.message.Placeholderable
 import com.xalitoria.util.serial.xData
@@ -119,8 +120,8 @@ private fun online(player: Player, key: String, raw: String): String? {
         key.startsWith("has_potioneffect_") -> return (effect(raw.substring("has_potioneffect_".length))?.let { player.hasPotionEffect(it) } ?: false).toString()
         key.startsWith("item_in_hand_level_") -> return level(player.inventory.itemInMainHand, raw.substring("item_in_hand_level_".length))
         key.startsWith("item_in_offhand_level_") -> return level(player.inventory.itemInOffHand, raw.substring("item_in_offhand_level_".length))
-        key.startsWith("colored_ping_") -> return Bukkit.getPlayerExact(raw.substring("colored_ping_".length))?.let { PlayerValues.coloredPing(it.ping) } ?: "0"
-        key.startsWith("ping_") -> return (Bukkit.getPlayerExact(raw.substring("ping_".length))?.ping ?: 0).toString()
+        key.startsWith("colored_ping_") -> return Bukkit.getPlayerExact(raw.substring("colored_ping_".length))?.takeIf { it.isVisibleTo(player) }?.let { PlayerValues.coloredPing(it.ping) } ?: "0"
+        key.startsWith("ping_") -> return (Bukkit.getPlayerExact(raw.substring("ping_".length))?.takeIf { it.isVisibleTo(player) }?.ping ?: 0).toString()
     }
     val inventory = player.inventory
     return when (key) {

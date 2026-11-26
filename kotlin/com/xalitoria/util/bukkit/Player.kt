@@ -4,6 +4,7 @@ import com.xalitoria.util.serial.UniqueId
 import com.xalitoria.util.serial.toUuidOrNull
 import org.bukkit.OfflinePlayer
 import org.bukkit.Server
+import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.permissions.Permissible
 
@@ -34,6 +35,59 @@ fun Server.findKnownPlayer(input: String): OfflinePlayer? {
         if (uuid != null) getOfflinePlayer(uuid) else getPlayerExact(input) ?: getOfflinePlayerIfCached(input)
     return player?.takeIf { it.isOnline || it.hasPlayedBefore() }
 }
+
+/**
+ * Whether this player is hidden by a vanish plugin: a `"vanished"` metadata value that is `true`, the convention
+ * SuperVanish, PremiumVanish, Essentials and other vanish plugins follow.
+ */
+@Suppress("NOTHING_TO_INLINE")
+inline fun Player.isVanished(): Boolean =
+    getMetadata("vanished").any { it.asBoolean() }
+
+/**
+ * Whether this sender has permission to see vanished players (`pv.see`, `sv.see`, `pv.see.level<1..100>`,
+ * `sv.see.level<1..100>`, `essentials.vanish.see`, or `cmi.seevanished`), for checks across servers where
+ * [isVisibleTo] cannot be asked of a [Player] instance on another server. Always true for the console.
+ */
+@Suppress("NOTHING_TO_INLINE")
+inline fun CommandSender?.seesVanished(): Boolean =
+    this !is Player || hasPermission("pv.see") || hasPermission("sv.see") ||
+        hasPermission("essentials.vanish.see") || hasPermission("cmi.seevanished") ||
+        (1..100).any { hasPermission("pv.see.level$it") || hasPermission("sv.see.level$it") }
+
+/**
+ * Whether [viewer] may know this player is online: always true for the console (`null` or non-player) and for the
+ * player themself, and for another player requires Bukkit's [Player.canSee] and, when this player [isVanished],
+ * that SuperVanish/PremiumVanish (when loaded) or [seesVanished] lets [viewer] see them.
+ */
+@Suppress("NOTHING_TO_INLINE")
+inline fun Player.isVisibleTo(viewer: CommandSender?): Boolean {
+    if (viewer !is Player || viewer.uniqueId == uniqueId) return true
+    if (!viewer.canSee(this)) return false
+    if (!isVanished()) return true
+    val pv = runCatching {
+        val pm = viewer.server.pluginManager
+        (pm.getPlugin("PremiumVanish") ?: pm.getPlugin("SuperVanish"))?.takeIf { it.isEnabled }
+    }.getOrNull()
+    if (pv != null) {
+        return runCatching {
+            Class.forName("de.myzelyam.api.vanish.VanishAPI", false, pv.javaClass.classLoader)
+                .getMethod("canSee", Player::class.java, Player::class.java)
+                .invoke(null, viewer, this) as Boolean
+        }.getOrDefault(false)
+    }
+    return viewer.seesVanished()
+}
+
+/** The online players on this server that [viewer] is allowed to see (see [isVisibleTo]). */
+@Suppress("NOTHING_TO_INLINE")
+inline fun Server.visiblePlayers(viewer: CommandSender?): List<Player> =
+    onlinePlayers.filter { it.isVisibleTo(viewer) }
+
+/** The names of the online players on this server that [viewer] is allowed to see (see [isVisibleTo]). */
+@Suppress("NOTHING_TO_INLINE")
+inline fun Server.visiblePlayerNames(viewer: CommandSender?): List<String> =
+    onlinePlayers.filter { it.isVisibleTo(viewer) }.map { it.name }
 
 /** The username, or the UUID for a player whose name isn't cached. */
 val OfflinePlayer.nameOrId: String
