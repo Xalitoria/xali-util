@@ -70,6 +70,27 @@ All packages are under `com.xalitoria.util`.
 | `config` (database) | `DatabaseConfig`: the `database` section of a plugin's configuration (type, table prefix, SQLite file, MariaDB/MySQL login), with `DatabaseType`, the `DatabaseSettings` interface for plugins that add settings of their own, and the JDBC URL and driver class of a server. It only holds settings; connecting is up to the plugin. |
 | `serial` | Serializers for `BigDecimal`, `Location`, `Vector` and `UUID`, and `message` (`State`, `Recipient`, `StringList`) for configurable messages. |
 | `kotlin` | Collection helpers such as `toggle` and `stringFilter`, and `parseDuration(key, text)`, which reads `30s`, `5m` or `1h 30m` from a configuration file and names the setting when it is wrong. |
+| `time` | The periods of a leaderboard, see [Leaderboard periods](#leaderboard-periods). |
+
+**Leaderboard periods**
+
+`Period` is the stretch of time a leaderboard counts: the calendar `day`, `week`, `month` and `year` of the server's clock (this
+week is the 25th, this year is 2026), the `rolling_day`, `rolling_week`, `rolling_month` and `rolling_year` (the last 24 hours, 7, 30 and
+365 days, ending now), and `all`. `PeriodClock` turns one into a `Window` (`from` included, `until` not) in a time zone and with a
+first day of the week; every plugin that ranks something over time reads the same window and asks its database for the rows whose
+timestamp is in it, so no board is ever reset.
+
+```kotlin
+val clock = PeriodClock.of(config.timeZone, config.weekStartsOn)      // "" is the server's own zone; throws, naming the key, when wrong
+val window = clock.window(Period.WEEK)                                // Monday 00:00 to next Monday 00:00 of the server's clock
+Table.selectAll().where { (Table.at greaterEq window.from) and (Table.at less window.until) }
+
+Period.split("rolling_week_3_name")                                   // Split(ROLLING_WEEK, "3_name"), for a placeholder
+Snapshot(window, entries).at(now)                                     // empty once a calendar period has ended, until read again
+```
+
+A calendar day is 23 or 25 hours long where the clocks change, which is why a window is worked out for the moment it is asked and not kept.
+`clock.nextBoundary()` is the next midnight, when a board that is kept in memory has to be read again.
 
 **Filling a message**
 
