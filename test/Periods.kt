@@ -154,5 +154,7 @@ class Periods {
         assertEquals(emptyList(), board.at("2026-06-18T00:00:00".utc()))
         val rolling = Snapshot(utc.window(Period.ROLLING_DAY, 1_000), listOf("Alice"))
         assertEquals(listOf("Alice"), rolling.at(Long.MAX_VALUE - 1), "a rolling board does not end")
+        assertEquals(emptyList(), board.at("2026-06-16T23:59:59".utc()), "and a clock set back to before the window shows nothing")
+        assertEquals(listOf("Alice"), board.at("2026-06-17T00:00:00".utc()), "the first moment of the window is in it")
     }
 }

@@ -110,9 +110,10 @@ class PeriodClock(val zone: ZoneId = ZoneId.systemDefault(), val firstDayOfWeek:
 
 /**
  * A leaderboard as it was read: the [window] it was read for and what it [entries] were. A board that is kept in memory is read
- * every so often, so [at] answers nothing for a calendar period that ended meanwhile (yesterday's top is not today's) until it is read again.
+ * every so often, so [at] answers nothing for a calendar period that ended meanwhile (yesterday's top is not today's) until it is read again, and
+ * nothing when the clock is set back to before the window began.
  */
 class Snapshot<T>(val window: Window, val entries: List<T>) {
-    /** The entries if the window still holds [now], else nothing. */
-    fun at(now: Long = System.currentTimeMillis()): List<T> = if (window.isOver(now)) listOf() else entries
+    /** The entries if the window holds [now] (it has begun and is not over), else nothing. */
+    fun at(now: Long = System.currentTimeMillis()): List<T> = if (now in window) entries else listOf()
 }

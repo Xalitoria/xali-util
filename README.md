@@ -72,7 +72,7 @@ All packages are under `com.xalitoria.util`.
 | `kotlin` | Collection helpers such as `toggle` and `stringFilter`, and `parseDuration(key, text)`, which reads `30s`, `5m` or `1h 30m` from a configuration file and names the setting when it is wrong. |
 | `time` | The periods of a leaderboard, see [Leaderboard periods](#leaderboard-periods). |
 
-**Leaderboard periods**
+### Leaderboard periods
 
 `Period` is the stretch of time a leaderboard counts: the calendar `day`, `week`, `month` and `year` of the server's clock (this
 week is the 25th, this year is 2026), the `rolling_day`, `rolling_week`, `rolling_month` and `rolling_year` (the last 24 hours, 7, 30 and
