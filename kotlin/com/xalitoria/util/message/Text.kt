@@ -1,7 +1,7 @@
 package com.xalitoria.util.message
 
-import com.xalitoria.color.stripCmiGradients
-import com.xalitoria.color.stripColors
+import com.xalitoria.util.color.stripCmiGradients
+import com.xalitoria.util.color.stripColors
 
 /**
  * This text as a message argument shows as it is written: the color codes, CMI gradients and MiniMessage tags it holds

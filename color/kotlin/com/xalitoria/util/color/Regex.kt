@@ -1,4 +1,4 @@
-package com.xalitoria.color
+package com.xalitoria.util.color
 
 import kotlin.text.RegexOption.DOT_MATCHES_ALL
 import kotlin.text.RegexOption.IGNORE_CASE

@@ -1,4 +1,4 @@
-package com.xalitoria.database
+package com.xalitoria.util.database
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

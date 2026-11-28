@@ -1,9 +1,9 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.Color
-import com.xalitoria.color.expandCmiGradientSeparators
-import com.xalitoria.color.gradient
-import com.xalitoria.color.namedColorGradientRegex
+import com.xalitoria.util.color.Color
+import com.xalitoria.util.color.expandCmiGradientSeparators
+import com.xalitoria.util.color.gradient
+import com.xalitoria.util.color.namedColorGradientRegex
 
 /**
  * Formats: {#start>}text{#end<}, with {#color<>} between two gradients

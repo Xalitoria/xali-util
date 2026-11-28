@@ -1,9 +1,9 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.CLEAR
-import com.xalitoria.color.COLOR_DELIM
-import com.xalitoria.color.Color
-import com.xalitoria.color.bukkitColorRegex
+import com.xalitoria.util.color.CLEAR
+import com.xalitoria.util.color.COLOR_DELIM
+import com.xalitoria.util.color.Color
+import com.xalitoria.util.color.bukkitColorRegex
 
 /**
  * Formats: &x&R&R&G&G&B&B, &x&R&G&B

@@ -16,7 +16,8 @@ dependencies {
     api(libs.kotlinx.serialization.core)
     api(libs.kotlinx.serialization)
     api(libs.kotlinx.datetime)
-    api(libs.xalicraft.color)
+    // The colors are a library of this repository: the project in the workspace, and the repository's own `color` on its own.
+    api(dependencies.project("${project.path}:color".replace("::", ":")))
     api(libs.kaml)
     api(libs.bundles.adventure)
 

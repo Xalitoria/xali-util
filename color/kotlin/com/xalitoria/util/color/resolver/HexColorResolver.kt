@@ -1,8 +1,8 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.CLEAR
-import com.xalitoria.color.Color
-import com.xalitoria.color.hexColorRegex
+import com.xalitoria.util.color.CLEAR
+import com.xalitoria.util.color.Color
+import com.xalitoria.util.color.hexColorRegex
 
 /**
  * Formats: &#RRGGBB, &#RGB

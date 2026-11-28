@@ -1,4 +1,4 @@
-import com.xalitoria.color.*
+import com.xalitoria.util.color.*
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

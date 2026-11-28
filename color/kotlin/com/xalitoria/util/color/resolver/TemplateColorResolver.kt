@@ -1,9 +1,9 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.CLEAR
-import com.xalitoria.color.Color
-import com.xalitoria.color.NamedColor
-import com.xalitoria.color.namedColorRegex
+import com.xalitoria.util.color.CLEAR
+import com.xalitoria.util.color.Color
+import com.xalitoria.util.color.NamedColor
+import com.xalitoria.util.color.namedColorRegex
 
 /**
  * Formats: {#name}, {#RRGGBB}, {#RGB}

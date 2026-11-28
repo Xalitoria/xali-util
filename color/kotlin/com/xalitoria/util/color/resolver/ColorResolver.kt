@@ -1,6 +1,6 @@
 @file:Suppress("NOTHING_TO_INLINE")
 
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
 abstract class ColorResolver {
     open fun legacy(text: String): String = text      // to § codes

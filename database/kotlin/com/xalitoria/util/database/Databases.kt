@@ -1,4 +1,4 @@
-package com.xalitoria.database
+package com.xalitoria.util.database
 
 import com.xalitoria.util.config.DatabaseSettings
 import com.xalitoria.util.config.databaseType

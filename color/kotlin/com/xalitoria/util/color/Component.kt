@@ -1,14 +1,14 @@
 @file:Suppress("NOTHING_TO_INLINE", "unused")
 
-package com.xalitoria.color
+package com.xalitoria.util.color
 
-import com.xalitoria.color.resolver.AllColorResolver
-import com.xalitoria.color.resolver.BukkitCodeResolver
-import com.xalitoria.color.resolver.BukkitColorResolver
-import com.xalitoria.color.resolver.BukkitDecorResolver
-import com.xalitoria.color.resolver.HexColorResolver
-import com.xalitoria.color.resolver.TemplateColorResolver
-import com.xalitoria.color.resolver.TemplateGradientResolver
+import com.xalitoria.util.color.resolver.AllColorResolver
+import com.xalitoria.util.color.resolver.BukkitCodeResolver
+import com.xalitoria.util.color.resolver.BukkitColorResolver
+import com.xalitoria.util.color.resolver.BukkitDecorResolver
+import com.xalitoria.util.color.resolver.HexColorResolver
+import com.xalitoria.util.color.resolver.TemplateColorResolver
+import com.xalitoria.util.color.resolver.TemplateGradientResolver
 
 /**
  * What a color does besides coloring: it ends the decorations before it, as in legacy chat. Negations rather than

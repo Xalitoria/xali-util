@@ -6,19 +6,19 @@
 
 @file:Suppress("NOTHING_TO_INLINE", "unused")
 
-package com.xalitoria.color
+package com.xalitoria.util.color
 
-import com.xalitoria.color.CodedColor.RESET
-import com.xalitoria.color.Color.Companion.ANSI_ESC
-import com.xalitoria.color.Color.Companion.ANSI_LINK
-import com.xalitoria.color.resolver.AllColorResolver
-import com.xalitoria.color.resolver.BukkitCodeResolver
-import com.xalitoria.color.resolver.BukkitColorResolver
-import com.xalitoria.color.resolver.BukkitDecorResolver
-import com.xalitoria.color.resolver.HexColorResolver
-import com.xalitoria.color.resolver.MojangCodeResolver
-import com.xalitoria.color.resolver.TemplateColorResolver
-import com.xalitoria.color.resolver.TemplateGradientResolver
+import com.xalitoria.util.color.CodedColor.RESET
+import com.xalitoria.util.color.Color.Companion.ANSI_ESC
+import com.xalitoria.util.color.Color.Companion.ANSI_LINK
+import com.xalitoria.util.color.resolver.AllColorResolver
+import com.xalitoria.util.color.resolver.BukkitCodeResolver
+import com.xalitoria.util.color.resolver.BukkitColorResolver
+import com.xalitoria.util.color.resolver.BukkitDecorResolver
+import com.xalitoria.util.color.resolver.HexColorResolver
+import com.xalitoria.util.color.resolver.MojangCodeResolver
+import com.xalitoria.util.color.resolver.TemplateColorResolver
+import com.xalitoria.util.color.resolver.TemplateGradientResolver
 
 fun String.stripMatching(query: Color): String =
     replace(query.hexMojang(), "")

@@ -1,5 +1,5 @@
-import com.xalitoria.database.Databases
-import com.xalitoria.database.inTransaction
+import com.xalitoria.util.database.Databases
+import com.xalitoria.util.database.inTransaction
 import com.xalitoria.util.config.DatabaseConfig
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.ReferenceOption

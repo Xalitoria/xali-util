@@ -2,8 +2,9 @@
 
 **xali-util** is the library the Xali plugins share: Bukkit helpers, message sending and formatting, YAML configuration
 files, kotlinx.serialization serializers for Bukkit and JDK types, and Brigadier command helpers. It is published as
-`com.xalitoria:util` and targets Java 11. Two libraries that the plugins also share live in this repository and are published
-on their own: [`link`](#link-signed-plugin-messages) and [`database`](#database-opening-a-plugins-database).
+`com.xalitoria:util` and targets Java 11. Three libraries that the plugins also share live in this repository and are published
+on their own: [`color`](color/README.md), [`link`](#link-signed-plugin-messages) and [`database`](#database-opening-a-plugins-database).
+Their packages are `com.xalitoria.util.color`, `com.xalitoria.util.link` and `com.xalitoria.util.database`.
 
 ## Contents
 
@@ -34,7 +35,8 @@ dependencies {
 }
 ```
 
-`util` itself uses [`color`](../color/README.md) by coordinates (`libs.xalicraft.color`).
+`util` builds on [`color`](color/README.md), which lives in this repository (`util/color`) and is published on its own; its pom names the
+`color` version it was built against.
 
 In the workspace the plugins compile and test against the checked-out `util`, so a change to it is seen at once (see
 [Live libraries](../README.md#live-libraries)). Outside the workspace they depend on the coordinates, so a change reaches
@@ -52,7 +54,7 @@ Publish `color` first: the pom of `util` names the `color` version it was built 
 for the same reason. `link` has no Xali dependency and can go at any time.
 
 ```console
-user $ ./gradlew :util:publish :util:link:publish :util:database:publish
+user $ ./gradlew :util:color:publish :util:publish :util:link:publish :util:database:publish
 ```
 
 The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
@@ -265,7 +267,7 @@ helpers, so keep names and signatures stable: the plugins see a change only afte
 
 ## See also
 
-- [color](../color/README.md) — the color library `util` builds on
+- [color](color/README.md) — the color library `util` builds on, in this repository
 - [Gradle plugin](../xali-gradle/README.md) — how `api(...)` libraries are loaded
 - [Root README](../README.md#releasing) — publishing and pins
 

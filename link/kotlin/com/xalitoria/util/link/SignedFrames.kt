@@ -1,4 +1,4 @@
-package com.xalitoria.link
+package com.xalitoria.util.link
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

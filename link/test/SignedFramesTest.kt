@@ -1,4 +1,4 @@
-import com.xalitoria.link.SignedFrames
+import com.xalitoria.util.link.SignedFrames
 import java.io.EOFException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

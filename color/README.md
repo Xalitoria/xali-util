@@ -3,7 +3,9 @@
 **xali-color** is a small library that converts and strips Minecraft color formats in text: legacy `&` codes, hex
 colors, Bukkit and Mojang section-sign codes, CMI gradients and named colors. Its output is plain text or MiniMessage
 tags, so it can sit in front of any Adventure serializer, and it can produce ANSI escapes for the console. It has no
-server dependency, is published as `com.xalitoria:color` and targets Java 8.
+server dependency, is published as `com.xalitoria:color` and targets Java 8. It lives in the [`util`](../README.md) repository, with
+[`link`](../README.md#link-signed-plugin-messages) and [`database`](../README.md#database-opening-a-plugins-database), and its package is
+`com.xalitoria.util.color`.
 
 ## Contents
 
@@ -18,8 +20,8 @@ server dependency, is published as `com.xalitoria:color` and targets Java 8.
 
 Java 8 or later. The library depends on Mixbox (color mixing) and Adventure; neither needs a server.
 
-[`util`](../util/README.md) uses `color` as a published artifact (`libs.xalicraft.color` in `xali-gradle/libs.versions.toml`), and the
-plugins reach it through `util`.
+[`util`](../README.md) builds on `color`: its pom names the `color` version it was built against, and the plugins reach `color` through
+`util`. A module that needs only the colors names it by coordinates (`libs.xalicraft.color` in `xali-gradle/libs.versions.toml`).
 
 **File** `build.gradle.kts`
 
@@ -32,21 +34,21 @@ dependencies {
 ### Publishing
 
 ```console
-user $ ./gradlew :color:publish
+user $ ./gradlew :util:color:publish
 ```
 
 The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
 `MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`.
-`./gradlew :color:publishToMavenLocal` publishes to the local Maven repository to try a change.
+`./gradlew :util:color:publishToMavenLocal` publishes to the local Maven repository to try a change.
 
 > [!NOTE]
-> The catalog (`xalicraft-color` in `xali-gradle/libs.versions.toml`) names the version `util` depends on. After a release,
-> raise it. In the workspace `util` compiles against the checked-out `color`, whatever the catalog says.
+> The catalog (`xalicraft-color` in `xali-gradle/libs.versions.toml`) names the version that is published. After a release,
+> raise it. `util` compiles against the `color` of its own repository, whatever the catalog says.
 
 ## Usage
 
 The functions are extensions on `String` (and, for the ones that build text, on collections of strings), in the package
-`com.xalitoria.color`.
+`com.xalitoria.util.color`.
 
 ### Formats
 
@@ -83,7 +85,7 @@ An explicit `&r` is still `<reset>`. A CMI gradient comes out as one color tag p
 
 ### Resolvers
 
-Each format has a resolver in `com.xalitoria.color.resolver`, an `object` that knows three modes of one format:
+Each format has a resolver in `com.xalitoria.util.color.resolver`, an `object` that knows three modes of one format:
 `legacy` (to `§` codes), `component` (to MiniMessage tags) and `strip`. A mode a resolver does not override returns the
 text. Each takes a `String`, a collection of strings or an array. The functions above are `inline` calls of them, so
 `"&#ff0000x".applyHexCodes()` is `HexColorResolver.legacy("&#ff0000x")`.
@@ -108,11 +110,11 @@ The colors themselves are `Color` (an RGB value that can be mixed with another t
 
 ## Development
 
-Sources are under `color/kotlin/com/xalitoria/color` (the functions, `Color`, `CodedColor` and `NamedColor` at the top,
-the resolvers in `resolver/`), tests under `color/test`.
+Sources are under `util/color/kotlin/com/xalitoria/util/color` (the functions, `Color`, `CodedColor` and `NamedColor` at the top,
+the resolvers in `resolver/`), tests under `util/color/test`.
 
 ```console
-user $ ./gradlew :color:test
+user $ ./gradlew :util:color:test
 ```
 
 | Test | Covers |

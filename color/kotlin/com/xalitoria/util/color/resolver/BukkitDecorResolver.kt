@@ -1,7 +1,7 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.SECTION
-import com.xalitoria.color.codeDecorRegex
+import com.xalitoria.util.color.SECTION
+import com.xalitoria.util.color.codeDecorRegex
 
 /**
  * Formats: &k, &l, &m, &n, &o, &r

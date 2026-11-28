@@ -1,9 +1,9 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.CLEAR
-import com.xalitoria.color.CodedColor
-import com.xalitoria.color.SECTION
-import com.xalitoria.color.codeColorRegex
+import com.xalitoria.util.color.CLEAR
+import com.xalitoria.util.color.CodedColor
+import com.xalitoria.util.color.SECTION
+import com.xalitoria.util.color.codeColorRegex
 
 /**
  * Formats: &C (0-f)

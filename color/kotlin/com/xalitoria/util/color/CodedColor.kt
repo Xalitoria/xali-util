@@ -1,4 +1,4 @@
-package com.xalitoria.color
+package com.xalitoria.util.color
 
 @Suppress("unused")
 enum class CodedColor(

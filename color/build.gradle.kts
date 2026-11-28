@@ -1,13 +1,14 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// Color codes, hex colors, CMI gradients and named colors, for the Xali plugins and anything that reads them. It targets Java 8 and has
+// no Minecraft API, so it is the library with the fewest reasons to change.
+
 plugins {
-    kotlin("jvm")
-    id("mc.xalitoria.conventions")
     `maven-publish`
 }
 
 group = "com.xalitoria"
-version = "0.2.0"
+version = "0.3.0"
 
 dependencies {
     api(libs.mixbox)
@@ -27,4 +28,8 @@ java {
 kotlin {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
     jvmToolchain(8)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

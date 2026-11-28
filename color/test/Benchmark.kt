@@ -1,4 +1,4 @@
-import com.xalitoria.color.*
+import com.xalitoria.util.color.*
 import kotlin.math.roundToLong
 import kotlin.random.Random
 import kotlin.system.measureNanoTime

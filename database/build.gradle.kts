@@ -12,7 +12,7 @@ version = "0.1.0"
 
 dependencies {
     // Named for the parent, which is `:util` in the workspace and the root of this repository on its own.
-    api(project(parent!!.path))
+    api(dependencies.project(parent!!.path))
     api(libs.exposed.core)
     api(libs.exposed.jdbc)
     api(libs.exposed.migration.jdbc)

@@ -1,4 +1,4 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
 /**
  * Every format at once, each resolver in the order that keeps one from reading what another has written.

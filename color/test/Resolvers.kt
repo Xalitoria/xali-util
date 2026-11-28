@@ -1,5 +1,5 @@
-import com.xalitoria.color.*
-import com.xalitoria.color.resolver.*
+import com.xalitoria.util.color.*
+import com.xalitoria.util.color.resolver.*
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

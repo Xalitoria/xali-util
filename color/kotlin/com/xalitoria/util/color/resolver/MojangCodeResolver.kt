@@ -1,10 +1,10 @@
-package com.xalitoria.color.resolver
+package com.xalitoria.util.color.resolver
 
-import com.xalitoria.color.CLEAR
-import com.xalitoria.color.COLOR_DELIM
-import com.xalitoria.color.SECTION
-import com.xalitoria.color.mojangCodeRegex
-import com.xalitoria.color.mojangColorRegex
+import com.xalitoria.util.color.CLEAR
+import com.xalitoria.util.color.COLOR_DELIM
+import com.xalitoria.util.color.SECTION
+import com.xalitoria.util.color.mojangCodeRegex
+import com.xalitoria.util.color.mojangColorRegex
 
 /**
  * Formats: §C, §D and §x§R§R§G§G§B§B, the codes the client reads
