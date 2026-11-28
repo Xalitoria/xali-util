@@ -1,0 +1,22 @@
+package com.xalitoria.color.resolver
+
+import com.xalitoria.color.CLEAR
+import com.xalitoria.color.Color
+import com.xalitoria.color.hexColorRegex
+
+/**
+ * Formats: &#RRGGBB, &#RGB
+ */
+object HexColorResolver : ColorResolver() {
+    override fun legacy(text: String): String = text.replace(hexColorRegex) { match ->
+        Color[match.groupValues[1]]?.hexMojang() ?: match.value
+    }
+
+    override fun component(text: String): String = text.replace(hexColorRegex) { match ->
+        Color[match.groupValues[1]]?.toString()
+            ?.let { "$CLEAR<color:#$it>" }
+            ?: match.value
+    }
+
+    override fun strip(text: String): String = text.replace(hexColorRegex, "")
+}
