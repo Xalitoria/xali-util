@@ -1,0 +1,38 @@
+package com.xalitoria.util.message
+
+import java.util.Locale
+
+/**
+ * Fills the `{name}`s of a message template from a language file, with every text value made [verbatim] on its way in.
+ *
+ * A message is read as MiniMessage and color codes when it is sent, and the name of an item, a player or a reason is what
+ * players typed, so a value that was not made safe could carry a click action of its own (an item renamed to
+ * `<click:run_command:/op me>`). Numbers and times are not text and are written by the language (see [LocalizedPlaceholders]).
+ * The templates are the admin's and keep their colors. Never build a message by concatenating player text: fill a template.
+ *
+ * A value that is formatted text the admin wrote (a tag's own `display`, say) is passed to [fillExcept] under a name that
+ * is left out, and keeps its colors.
+ */
+class SafeFiller(val locale: Locale, words: TimeWords = TimeWords()) {
+    private val base = LocalizedPlaceholders(locale, words)
+
+    /** [template] with [values] filled in, every text value made verbatim. */
+    fun fill(template: String, vararg values: Pair<String, Any?>): String = base.with(*safe(values)).fill(template)
+
+    /** Every line of [templates] filled in. */
+    fun fill(templates: List<String>, vararg values: Pair<String, Any?>): List<String> = templates.map { fill(it, *values) }
+
+    /** [template] with [values] filled in, every text value made verbatim except those named in [rawKeys]. */
+    fun fillExcept(template: String, rawKeys: Set<String>, vararg values: Pair<String, Any?>): String =
+        base.with(*safe(values, rawKeys)).fill(template)
+
+    /** Every line of [templates] filled in, as [fillExcept] does. */
+    fun fillExcept(templates: List<String>, rawKeys: Set<String>, vararg values: Pair<String, Any?>): List<String> =
+        templates.map { fillExcept(it, rawKeys, *values) }
+
+    private fun safe(values: Array<out Pair<String, Any?>>, rawKeys: Set<String> = emptySet()): Array<Pair<String, Any?>> =
+        Array(values.size) { index ->
+            val [name, value] = values[index]
+            name to (if (value is String && name !in rawKeys) value.verbatim() else value)
+        }
+}
