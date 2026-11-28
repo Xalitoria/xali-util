@@ -44,3 +44,6 @@ plugins {
 }
 
 rootProject.name = "util"
+
+// The libraries that come with util, each published on its own (see the README).
+include(":link", ":database")

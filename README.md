@@ -2,12 +2,14 @@
 
 **xali-util** is the library the Xali plugins share: Bukkit helpers, message sending and formatting, YAML configuration
 files, kotlinx.serialization serializers for Bukkit and JDK types, and Brigadier command helpers. It is published as
-`com.xalitoria:util` and targets Java 11.
+`com.xalitoria:util` and targets Java 11. Two libraries that the plugins also share live in this repository and are published
+on their own: [`link`](#link-signed-plugin-messages) and [`database`](#database-opening-a-plugins-database).
 
 ## Contents
 
 - [Installation](#installation)
 - [Usage](#usage), with the packages, reading a configuration file and scheduling on Paper and Folia
+- [`link`](#link-signed-plugin-messages) and [`database`](#database-opening-a-plugins-database), the two libraries that come with it
 - [Development](#development)
 - [See also](#see-also)
 
@@ -46,10 +48,11 @@ After a release, raise the version in `xali-gradle/libs.versions.toml`.
 
 ### Publishing
 
-Publish `color` first: the pom of `util` names the `color` version it was built against.
+Publish `color` first: the pom of `util` names the `color` version it was built against. Publish `util` before `database`
+for the same reason. `link` has no Xali dependency and can go at any time.
 
 ```console
-user $ ./gradlew :util:publish
+user $ ./gradlew :util:publish :util:link:publish :util:database:publish
 ```
 
 The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
@@ -189,6 +192,54 @@ region with `plugin.onGlobalThread { }`, which returns what the block returns.
 > [!NOTE]
 > Before 0.3.0, the helpers wrapped the Bukkit scheduler and returned a `BukkitTask`, which also gave a `taskId`. Callers
 > that kept the `BukkitTask` or read `taskId` need a change.
+
+## `link`: signed plugin messages
+
+`com.xalitoria:link` (Java 11, nothing but the JDK and the Kotlin standard library) is what a plugin's halves use to talk
+to each other over a plugin channel: the Paper half on each server and the Velocity half on the proxy. A client can send on
+any plugin channel, so a message is only believed when it is signed with Velocity's forwarding secret (see
+`ForwardingSecret` in `util`). It is its own library because the proxy halves and the `common` modules take nothing else.
+
+A frame is the HMAC-SHA256 of the rest (32 bytes), a version byte, the time it was made (8 bytes, milliseconds since the epoch)
+and the body, which is up to the plugin. `SignedFrames.open` gives the body only for a frame that is signed with the same
+secret, is of this version, was made within a minute of now, so that a copy that was kept cannot be used later, and is no
+bigger than the `maxFrame` the plugin allows. The proxy never opens a frame: `isFrame` is all it asks before it relays one.
+
+```kotlin
+private val frames = SignedFrames(maxFrame = 1024)
+
+fun seal(secret: String, message: Sync): ByteArray = frames.sealWith(secret) { writeUTF(message.origin); writeByte(RELOAD) }
+
+fun open(secret: String?, frame: ByteArray): Sync? = frames.openWith(secret, frame) { Sync.Reload(readUTF()) }
+```
+
+The numbers in a body are part of the wire format: only ever add to the end. `SignedFramesTest` covers the signature, a changed
+byte anywhere, the minute either way, the size, and a body that ends too soon.
+
+## `database`: opening a plugin's database
+
+`com.xalitoria:database` (Java 17) opens a plugin's database the same way for every plugin. It depends on `util` for the
+`database` section of the configuration (`DatabaseConfig`) and brings Exposed, HikariCP and the SQLite, MariaDB and MySQL
+drivers, so a plugin that lists it with `api(...)` has them downloaded when it loads.
+
+```kotlin
+val source = Databases.openPool("XaliEco-DB", dataFolder, config.database, minimumRemotePool = 2)
+val database = Databases.connect(source, retry = Databases.Retry(attempts = 8, minDelayMillis = 5, maxDelayMillis = 60))
+Databases.migrate(database, AccountTable, BalanceTable) { statement -> debug("Schema statement: {0}", statement) }
+
+val balance = database.inTransaction { BalanceTable.selectAll().count() }
+```
+
+| Function | What it does |
+|---|---|
+| `Databases.openPool` | A HikariCP pool for the `database` section. SQLite is one connection (it has a single writer) with foreign keys on for every connection, which SQLite does not do unless asked, so a cascade does nothing without it. MariaDB and MySQL get `pool-size` connections, at least `minimumRemotePool`. The pool connects when it is made, so a database that is down stops the plugin from enabling. |
+| `Databases.connect` | The Exposed connection on a pool, with a `Retry` for a transaction the database gives up on (the victim of a deadlock). |
+| `Databases.migrate` | Creates what is missing for the tables. Statements that change nothing run again on every start. |
+| `Database.inTransaction` | A suspending transaction on `Dispatchers.IO`; one started inside it joins it. |
+
+The prefix of the table names has to be known before a table object is first used, since they read it once: check it with
+`DatabaseConfig.checkPrefix` and keep it where the tables can reach it. `DatabasesTest` covers the SQLite file, the foreign
+keys and their cascade, migrating again, the thread a transaction runs on, and the size and driver of a remote pool.
 
 ## Development
 

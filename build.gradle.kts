@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.bundling.Jar
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -8,7 +9,7 @@ plugins {
 }
 
 group = "com.xalitoria"
-version = "0.7.0"
+version = "0.8.0"
 
 dependencies {
     api(libs.kotlinx.coroutines)
@@ -23,6 +24,12 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(libs.paper.api)
+}
+
+// util holds the other libraries of this repository (`link`, `database`) and has sources of its own. The conventions of xali-gradle leave
+// a project that holds others without jars, as an aggregator has none, so they are switched on again here, after the conventions' own setup.
+afterEvaluate {
+    tasks.withType<Jar>().configureEach { enabled = true }
 }
 
 tasks.test {
