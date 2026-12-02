@@ -3,14 +3,14 @@
 **xali-util** is the library the Xali plugins share: Bukkit helpers, message sending and formatting, YAML configuration
 files, kotlinx.serialization serializers for Bukkit and JDK types, and Brigadier command helpers. It is published as
 `com.xalitoria:util` and targets Java 11. Three libraries that the plugins also share live in this repository and are published
-on their own: [`color`](color/README.md), [`link`](#link-signed-plugin-messages) and [`database`](#database-opening-a-plugins-database).
-Their packages are `com.xalitoria.util.color`, `com.xalitoria.util.link` and `com.xalitoria.util.database`.
+on their own: [`color`](color/README.md), [`link`](#link-signed-plugin-messages), [`database`](#database-opening-a-plugins-database) and [`redis`](#redis-a-connection-that-is-kept-and-values-where-the-newest-save-wins).
+Their packages are `com.xalitoria.util.color`, `com.xalitoria.util.link`, `com.xalitoria.util.database` and `com.xalitoria.util.redis`.
 
 ## Contents
 
 - [Installation](#installation)
 - [Usage](#usage), with the packages, reading a configuration file and scheduling on Paper and Folia
-- [`link`](#link-signed-plugin-messages) and [`database`](#database-opening-a-plugins-database), the two libraries that come with it
+- [`link`](#link-signed-plugin-messages), [`database`](#database-opening-a-plugins-database) and [`redis`](#redis-a-connection-that-is-kept-and-values-where-the-newest-save-wins), the libraries that come with it
 - [Development](#development)
 - [See also](#see-also)
 
@@ -51,10 +51,10 @@ After a release, raise the version in `xali-gradle/libs.versions.toml`.
 ### Publishing
 
 Publish `color` first: the pom of `util` names the `color` version it was built against. Publish `util` before `database`
-for the same reason. `link` has no Xali dependency and can go at any time.
+for the same reason. `link` and `redis` have no Xali dependency and can go at any time.
 
 ```console
-user $ ./gradlew :util:color:publish :util:publish :util:link:publish :util:database:publish
+user $ ./gradlew :util:color:publish :util:publish :util:link:publish :util:database:publish :util:redis:publish
 ```
 
 The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
@@ -242,6 +242,38 @@ val balance = database.inTransaction { BalanceTable.selectAll().count() }
 The prefix of the table names has to be known before a table object is first used, since they read it once: check it with
 `DatabaseConfig.checkPrefix` and keep it where the tables can reach it. `DatabasesTest` covers the SQLite file, the foreign
 keys and their cascade, migrating again, the thread a transaction runs on, and the size and driver of a remote pool.
+
+## `redis`: a connection that is kept, and values where the newest save wins
+
+`com.xalitoria:redis` (Java 17) is what a plugin needs of Redis, the same for each of them. It takes nothing from `util`
+(the proxy halves take it without the rest) and brings Jedis, so a plugin that lists it with `api(...)` has it downloaded
+when it loads. Only chat uses it so far: the other plugins talk through the proxy with [`link`](#link-signed-plugin-messages),
+which needs a player online on the sending side, and Redis is for what has to reach a server with nobody on it.
+
+| Class | What it is |
+|---|---|
+| `RedisConfig` | The `redis` section of a plugin's configuration: `enable`, `host`, `port`, `username`, `password`, `ssl` and the `prefix` that starts every key and channel. A plugin gives its own prefix (`RedisConfig(prefix = "xalichat")`); a setting that is only the plugin's goes beside the section, not in it. |
+| `RedisLink` | A connection that is kept: it listens on channels, offers `commands` while it is connected, and retries (1 second, doubling up to 30) until it is closed. It uses two Redis connections, as a subscribed one can do nothing else. `Listener.connected` runs once the subscription is made, which is when nothing published from then on can be missed, so that is where to read what Redis holds. An outage is one warning and the retries are `debug`; a refused login says so. |
+| `VersionedHash` | A hash of values in which the newest save of a key wins, and a channel told the key on every save. Redis says what time a save was: a sender gives only how long ago it saved and Redis counts back from its own clock, so a server with a wrong clock can neither win nor lose by it. The choice is made in a script inside Redis, so two saves at once can't both win. `assign` saves, `restore` offers what is already known (which refills a Redis that lost its data), `read` and `readAll` read. A removal is kept as a value with nothing in it, so an old copy elsewhere can't bring the key back. |
+
+```kotlin
+val shared = VersionedHash("${config.prefix}:things", "${config.prefix}:things:changed")
+val link = RedisLink(config, listOf(shared.channel), log, "xalithings-redis", "things are kept here until it is back", object : RedisLink.Listener {
+    override fun connected() = pull()
+    override fun message(channel: String, message: String) = pullOne(key = message)
+})
+link.start()
+
+val client = link.commands ?: return                 // null while it is not connected
+when (val result = shared.assign(client, "welcome", age = 0, value = text)) {
+    is Assigned.Taken -> keep(result.modified)       // Redis's time for this save
+    is Assigned.Newer -> use(result.held)            // somebody saved after this: take theirs
+}
+```
+
+`VersionedHashTest` covers the form of a hash field, and, against a real Redis, that the newest save wins, that a removal is
+kept, that `restore` refills a hash and that a link comes back after its subscription is killed. Those parts are skipped
+unless `XALI_REDIS_TEST` is set (see the root README).
 
 ## Development
 
