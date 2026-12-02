@@ -254,7 +254,7 @@ which needs a player online on the sending side, and Redis is for what has to re
 |---|---|
 | `RedisConfig` | The `redis` section of a plugin's configuration: `enable`, `host`, `port`, `username`, `password`, `ssl` and the `prefix` that starts every key and channel. A plugin gives its own prefix (`RedisConfig(prefix = "xalichat")`); a setting that is only the plugin's goes beside the section, not in it. |
 | `RedisLink` | A connection that is kept: it listens on channels, offers `commands` while it is connected, and retries (1 second, doubling up to 30) until it is closed. It uses two Redis connections, as a subscribed one can do nothing else. `Listener.connected` runs once the subscription is made, which is when nothing published from then on can be missed, so that is where to read what Redis holds. An outage is one warning and the retries are `debug`; a refused login says so. |
-| `VersionedHash` | A hash of values in which the newest save of a key wins, and a channel told the key on every save. Redis says what time a save was: a sender gives only how long ago it saved and Redis counts back from its own clock, so a server with a wrong clock can neither win nor lose by it. The choice is made in a script inside Redis, so two saves at once can't both win. `assign` saves, `restore` offers what is already known (which refills a Redis that lost its data), `read` and `readAll` read. A removal is kept as a value with nothing in it, so an old copy elsewhere can't bring the key back. |
+| `VersionedHash` | A hash of values in which the newest save of a key wins, and a channel told the key on every save. Redis says what time a save was: a sender gives only how long ago it saved and Redis counts back from its own clock, so a server with a wrong clock can neither win nor lose by it. The choice is made in a script inside Redis, so two saves at once can't both win. `assign` saves, `restore` offers what is already known (which refills a Redis that lost its data), `read` and `readAll` read. A removal is kept as a value with nothing in it (so a value can't be empty; `null` removes), so an old copy elsewhere can't bring the key back. |
 
 ```kotlin
 val shared = VersionedHash("${config.prefix}:things", "${config.prefix}:things:changed")
@@ -271,7 +271,7 @@ when (val result = shared.assign(client, "welcome", age = 0, value = text)) {
 }
 ```
 
-`VersionedHashTest` covers the form of a hash field, and, against a real Redis, that the newest save wins, that a removal is
+`VersionedHashTest` covers the form of a hash field, a login that is never answered, and, against a real Redis, that the newest save wins, that a removal is
 kept, that `restore` refills a hash and that a link comes back after its subscription is killed. Those parts are skipped
 unless `XALI_REDIS_TEST` is set (see the root README).
 

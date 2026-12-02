@@ -8,10 +8,14 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import redis.clients.jedis.Jedis
 import redis.clients.jedis.args.ClientType
 import redis.clients.jedis.params.ClientKillParams
+import java.net.ServerSocket
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -49,6 +53,27 @@ class VersionedHashTest {
         assertNull(removed.value)
         assertNull(VersionedHash.decode("a", "garbage"))
         assertNull(VersionedHash.decode("a", "|no time"))
+        assertFailsWith<IllegalArgumentException>("an empty value would read back as a removal") { VersionedHash.encode(Versioned("a", 44, "")) }
+    }
+
+    @Test
+    fun aLoginThatIsNeverAnsweredIsGivenUpOn() {
+        // Takes the connection and says nothing, as a hung server or a wrong port does.
+        ServerSocket(0).use { silent ->
+            val warned = CompletableFuture<String>()
+            val log = object : RedisLog {
+                override fun info(message: String) {}
+                override fun warn(message: String, error: Throwable?) { warned.complete(message) }
+                override fun debug(message: String) {}
+            }
+            val config = RedisConfig(enable = true, host = "127.0.0.1", port = silent.localPort, password = "secret")
+            RedisLink(config, listOf("x"), log, "util-test-silent", "nothing is shared", object : RedisLink.Listener {
+                override fun message(channel: String, message: String) {}
+            }).use { link ->
+                link.start()
+                assertTrue("not reachable" in warned.get(20, TimeUnit.SECONDS))
+            }
+        }
     }
 
     @Test

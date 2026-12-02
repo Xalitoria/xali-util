@@ -88,8 +88,9 @@ class RedisLink(
                 .connectionTimeoutMillis(5_000)
             val client = RedisClient.builder().hostAndPort(address).clientConfig(login.socketTimeoutMillis(5_000).build()).build()
             try {
-                // Subscribing holds its connection, which waits on the channels for as long as it likes.
-                Jedis(address, login.socketTimeoutMillis(0).autoNegotiateProtocol(false).build()).use { subscriber ->
+                // Subscribing holds its connection, which waits on the channels for as long as it likes: Jedis lifts the
+                // timeout for that, so the one set here still ends a login that is never answered.
+                Jedis(address, login.socketTimeoutMillis(5_000).autoNegotiateProtocol(false).build()).use { subscriber ->
                     val pubsub = object : JedisPubSub() {
                         override fun onSubscribe(channel: String, subscribedChannels: Int) {
                             // Closed while connecting: this one is not wanted any more.

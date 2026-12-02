@@ -22,7 +22,7 @@ sealed interface Assigned {
  * A hash field is `<modified>|<value>`, nothing after the bar for a removal. Redis itself says what time a save was: a
  * sender gives only how long ago it saved (a length of time on its own clock, so nobody's clock being wrong matters)
  * and Redis counts back from its own. The decision is made inside Redis, in a script, so two saves at once can't both
- * win. A value can be anything that is text and does not need to be told apart from a bar.
+ * win. A value is any text but the empty one, which is what a removal looks like; it may hold bars.
  */
 class VersionedHash(
     /** The hash's name in Redis. */
@@ -35,7 +35,7 @@ class VersionedHash(
      * that is newer than the copy held (a removal also when just as new).
      */
     fun assign(client: RedisClient, key: String, age: Long, value: String?): Assigned =
-        when (val result = client.eval(ASSIGN, listOf(hash, channel), listOf(key, age.toString(), value.orEmpty()))) {
+        when (val result = client.eval(ASSIGN, listOf(hash, channel), listOf(key, age.toString(), field(value)))) {
             is Long -> Assigned.Taken(result)
             else -> Assigned.Newer(text(result)?.let { decode(key, it) })
         }
@@ -46,7 +46,7 @@ class VersionedHash(
      * doesn't replace it. True when it was taken.
      */
     fun restore(client: RedisClient, entry: Versioned): Boolean =
-        client.eval(RESTORE, listOf(hash, channel), listOf(entry.key, entry.modified.toString(), entry.value.orEmpty())) == 1L
+        client.eval(RESTORE, listOf(hash, channel), listOf(entry.key, entry.modified.toString(), field(entry.value))) == 1L
 
     /** Everything the hash holds, removals included. A field that is not in the form of [encode] is left out. */
     fun readAll(client: RedisClient): List<Versioned> = client.hgetAll(hash).mapNotNull { (key, value) -> decode(key, value) }
@@ -95,7 +95,12 @@ class VersionedHash(
         """
 
         /** The form of a hash field: `<modified>|<value>`, with nothing after the bar for a removal. */
-        fun encode(entry: Versioned): String = "${entry.modified}|${entry.value.orEmpty()}"
+        fun encode(entry: Versioned): String = "${entry.modified}|${field(entry.value)}"
+
+        private fun field(value: String?): String {
+            require(value == null || value.isNotEmpty()) { "A value can't be empty, which is how a removal is kept; null removes" }
+            return value.orEmpty()
+        }
 
         /** The entry [key] holds as [field]; null for a field that isn't in that form. */
         fun decode(key: String, field: String): Versioned? {
