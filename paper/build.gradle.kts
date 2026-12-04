@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "com.xalitoria.util"
-version = "0.10.1"
+version = "0.11.0"
 
 dependencies {
     api(sibling("common"))

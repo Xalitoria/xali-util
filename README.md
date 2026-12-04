@@ -100,7 +100,7 @@ All packages are under `com.xalitoria.util`.
 | `bukkit` | `paper` | Scheduler helpers that run on Paper and on Folia (see below), `Plugin.coroutineScope()` and `Plugin.runConsoleCommand()`, permission helpers (`Permissible.hasAnyPermission` and others), player lookup and visibility (`Server.findOnlinePlayer`, `findKnownPlayer`, `visiblePlayers`, `visiblePlayerNames`, `Player.isVanished`, `Player.isVisibleTo`, `CommandSender.seesVanished`, `OfflinePlayer.nameOrId`), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` (with `CommandResult.PASS()` as `1`, Brigadier's success, and `FAIL()` as `0`), `getPlayer`, `suggestMatching` and `Commands.register(plugin, ...)`, which warns about a command name that another plugin holds. |
 | `bukkit.placeholder` | `paper` | `PlayerPlaceholder` and the player, time and world placeholders, see [Player placeholders](#player-placeholders). |
 | `velocity` | `velocity` | Velocity Brigadier helpers (`CommandResult`, `nextArg`, `orElse`, `suggestMatching`, `PermissionSubject.hasOptionalPermission`/`hasPermission`/`hasAnyPermission`, `CommandManager.registerBrigadier`), `ProxyServer.runTask`/`runTaskLater`/`runTaskTimer`, `ProxyServer.findOnlinePlayer`, `velocityCoroutineScope`, and `forwardingSecret(dataDirectory)`. |
-| `message` | `common` (`velocity` adds SLF4J) | `send`, `pass`, `info`, `warn` and `fail` for Adventure `Audience` and `java.util.logging.Logger` (and SLF4J `Logger` `send`, `pass`, `sendInfo`, `sendWarn`, `fail` in `util:velocity`), colored with `PASS_COLOR` and the others; `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()`, `Pager`, `Placeholderable`, `LocalizedPlaceholders`, `TimeWords`, and `SafeFiller`. |
+| `message` | `common` (`velocity` adds SLF4J) | `send`, `pass`, `info`, `warn` and `fail` for Adventure `Audience` and `java.util.logging.Logger` (and SLF4J `Logger` `send`, `pass`, `sendInfo`, `sendWarn`, `fail` in `util:velocity`), colored with `PASS_COLOR` and the others; `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()`, `Pager`, `Placeholderable`, `LocalizedPlaceholders`, `TimeWords`, `PageMeta`, and `SafeFiller`. |
 | `config` | `common` | `YamlFile<T>` (a YAML file read and written through kaml; missing files are created from defaults, unknown keys ignored) and `DatabaseConfig` (`DatabaseType`, `DatabaseSettings`, JDBC URL/driver). |
 | `serial` | `common` (`paper` adds `Location`, `Vector`, Bukkit `Recipient`; `velocity` adds Velocity `Recipient`) | Serializers for `BigDecimal`, `UUID`, `Location`, `Vector`, and `serial.message` (`State`, `Recipient`, `StringList`) for configurable messages. |
 | `kotlin` | `common` | Collection helpers such as `toggle` and `stringFilter`, `parseDuration(key, text)`, and `ticks { interval }`, a `Flow` that emits every interval and reads it again each cycle. |
@@ -155,6 +155,21 @@ A name without a value, and an unknown format, are left as written, so `{0}` sti
 a `Placeholderable`, with a prefix for the names. `TimeWords` is what a language file holds for the units of a time (`day`,
 `days`... and the `separator`); XaliPlaytime, XaliRefer and XaliRedeem use it as their `words`, and XaliVote fills its messages with
 `LocalizedPlaceholders`.
+
+`SafeFiller` is what a plugin fills a message with: a `LocalizedPlaceholders` that makes every text value `verbatim()`, so a player's name
+or reason cannot bring a click action with it. `fillExcept` leaves out the names of values that are formatted text the admin wrote. A paged
+view takes a `PageMeta`, made from a `Pager` or from the count a database returned, through `fillPage`:
+
+```kotlin
+val page = PageMeta.of(count, requested, perPage)                     // page.offset is what the query skips
+filler.fillPage(messages.header, page, "xaliexample top", "player" to name)
+```
+
+| Name | Holds |
+|---|---|
+| `{previous_page}`, `{current_page}`, `{next_page}`, `{last_page}` | page numbers, never outside the list |
+| `{per_page}`, `{elements}` | how many to a page, and how many in all |
+| `{command}` | the command that shows the list, without the page, for `<click:run_command:'/{command} {next_page}'>` |
 
 **Player placeholders**
 

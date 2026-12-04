@@ -30,9 +30,33 @@ class SafeFiller(val locale: Locale, words: TimeWords = TimeWords()) {
     fun fillExcept(templates: List<String>, rawKeys: Set<String>, vararg values: Pair<String, Any?>): List<String> =
         templates.map { fillExcept(it, rawKeys, *values) }
 
+    /**
+     * [template] with the names of [page] (see [PageMeta]), `{command}` and [values] filled in. [command] is the command that shows this
+     * list without the page, as in `<click:run_command:'/{command} {next_page}'>`; what could end that quoted argument is taken
+     * out of it.
+     */
+    fun fillPage(template: String, page: PageMeta, command: String, vararg values: Pair<String, Any?>): String =
+        fillPageExcept(template, emptySet(), page, command, *values)
+
+    /** As [fillPage], with the values named in [rawKeys] kept as formatted text, as [fillExcept] does. */
+    fun fillPageExcept(
+        template: String,
+        rawKeys: Set<String>,
+        page: PageMeta,
+        command: String,
+        vararg values: Pair<String, Any?>,
+    ): String {
+        val all = arrayOf<Pair<String, Any?>>(*page.values(), "command" to command.filterNot { it in UNQUOTABLE }, *values)
+        return fillExcept(template, rawKeys + "command", *all)
+    }
+
     private fun safe(values: Array<out Pair<String, Any?>>, rawKeys: Set<String> = emptySet()): Array<Pair<String, Any?>> =
         Array(values.size) { index ->
             val [name, value] = values[index]
             name to (if (value is String && name !in rawKeys) value.verbatim() else value)
         }
+
+    private companion object {
+        const val UNQUOTABLE = "'\"\\<>\r\n"
+    }
 }
