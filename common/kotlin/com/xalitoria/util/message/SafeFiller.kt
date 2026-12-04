@@ -21,15 +21,20 @@ class SafeFiller(val locale: Locale, words: TimeWords = TimeWords()) {
     fun fill(template: String, vararg values: Pair<String, Any?>): String = base.with(*safe(values)).fill(template)
 
     /** Every line of [templates] filled in. */
-    fun fill(templates: List<String>, vararg values: Pair<String, Any?>): List<String> = templates.map { fill(it, *values) }
+    fun fill(templates: List<String>, vararg values: Pair<String, Any?>): List<String> {
+        val bound = base.with(*safe(values))
+        return templates.map(bound::fill)
+    }
 
     /** [template] with [values] filled in, every text value made verbatim except those named in [rawKeys]. */
     fun fillExcept(template: String, rawKeys: Set<String>, vararg values: Pair<String, Any?>): String =
         base.with(*safe(values, rawKeys)).fill(template)
 
     /** Every line of [templates] filled in, as [fillExcept] does. */
-    fun fillExcept(templates: List<String>, rawKeys: Set<String>, vararg values: Pair<String, Any?>): List<String> =
-        templates.map { fillExcept(it, rawKeys, *values) }
+    fun fillExcept(templates: List<String>, rawKeys: Set<String>, vararg values: Pair<String, Any?>): List<String> {
+        val bound = base.with(*safe(values, rawKeys))
+        return templates.map(bound::fill)
+    }
 
     /**
      * [template] with the names of [page] (see [PageMeta]), `{command}` and [values] filled in. [command] is the command that shows this
@@ -47,7 +52,8 @@ class SafeFiller(val locale: Locale, words: TimeWords = TimeWords()) {
         command: String,
         vararg values: Pair<String, Any?>,
     ): String {
-        val all = arrayOf<Pair<String, Any?>>(*page.values(), "command" to command.filterNot { it in UNQUOTABLE }, *values)
+        val safeCommand = command.filterNot { it in UNQUOTABLE }
+        val all = arrayOf<Pair<String, Any?>>(*page.values(), "command" to safeCommand, *values)
         return fillExcept(template, rawKeys + "command", *all)
     }
 
@@ -59,6 +65,6 @@ class SafeFiller(val locale: Locale, words: TimeWords = TimeWords()) {
         }
 
     private companion object {
-        const val UNQUOTABLE = "'\"\\<>\r\n"
+        const val UNQUOTABLE = "'\"\\<>\r\n&§{}"
     }
 }

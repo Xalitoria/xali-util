@@ -51,7 +51,7 @@ object Databases {
             hikari.jdbcUrl = "jdbc:sqlite:${file.absolutePath}"
             hikari.driverClassName = "org.sqlite.JDBC"
             hikari.maximumPoolSize = 1
-            hikari.connectionInitSql = "PRAGMA foreign_keys = ON"
+            hikari.connectionInitSql = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000"
         }
         hikari.poolName = poolName
         return hikari

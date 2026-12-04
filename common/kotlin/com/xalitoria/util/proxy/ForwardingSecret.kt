@@ -38,13 +38,16 @@ object ForwardingSecret {
     fun ofProxy(proxyFolder: Path, environment: (String) -> String? = System::getenv): String? {
         environment("VELOCITY_FORWARDING_SECRET")?.takeIf { it.isNotBlank() }?.let { return it }
         return runCatching {
-            val named = runCatching { FILE.find(proxyFolder.resolve("velocity.toml").readText())?.groupValues?.getOrNull(1) }
-                .getOrNull()?.takeIf { it.isNotBlank() } ?: "forwarding.secret"
+            val named = runCatching {
+                FILE.find(proxyFolder.resolve("velocity.toml").readText())?.let { match ->
+                    match.groupValues[1].ifEmpty { match.groupValues[2] }
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: "forwarding.secret"
             proxyFolder.resolve(named).readText().takeIf { it.isNotBlank() }
         }.getOrNull()
     }
 
-    private val FILE = Regex("""(?m)^\s*forwarding-secret-file\s*=\s*"([^"]*)"""")
+    private val FILE = Regex("""(?m)^\s*forwarding-secret-file\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
     @Serializable
     private class PaperGlobal(val proxies: Proxies = Proxies()) {

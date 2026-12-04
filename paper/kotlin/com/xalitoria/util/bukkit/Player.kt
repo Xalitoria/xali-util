@@ -7,6 +7,9 @@ import org.bukkit.Server
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.permissions.Permissible
+import java.lang.reflect.Method
+import java.util.Collections
+import java.util.WeakHashMap
 
 typealias SenderPlayer = Player
 typealias TargetPlayer = Player
@@ -44,16 +47,65 @@ fun Server.findKnownPlayer(input: String): OfflinePlayer? {
 inline fun Player.isVanished(): Boolean =
     getMetadata("vanished").any { it.asBoolean() }
 
+private val vanishCanSeeCache: MutableMap<ClassLoader, Method?> =
+    Collections.synchronizedMap(WeakHashMap())
+
+private fun vanishApiCanSee(loader: ClassLoader): Method? {
+    synchronized(vanishCanSeeCache) {
+        if (vanishCanSeeCache.containsKey(loader)) return vanishCanSeeCache[loader]
+    }
+    val method = runCatching {
+        Class.forName("de.myzelyam.api.vanish.VanishAPI", false, loader)
+            .getMethod("canSee", Player::class.java, Player::class.java)
+    }.getOrNull()
+    synchronized(vanishCanSeeCache) { vanishCanSeeCache[loader] = method }
+    return method
+}
+
+@PublishedApi
+internal fun seesVanishedImpl(sender: CommandSender?): Boolean {
+    if (sender !is Player) return true
+    if (sender.hasPermission("pv.see") || sender.hasPermission("sv.see") ||
+        sender.hasPermission("essentials.vanish.see") || sender.hasPermission("cmi.seevanished")
+    ) return true
+    val perms = sender.effectivePermissions
+        ?: return (1..100).any { sender.hasPermission("pv.see.level$it") || sender.hasPermission("sv.see.level$it") }
+    for (info in perms) {
+        if (!info.value) continue
+        val perm = info.permission
+        val level = when {
+            perm.startsWith("pv.see.level", ignoreCase = true) -> perm.substring("pv.see.level".length)
+            perm.startsWith("sv.see.level", ignoreCase = true) -> perm.substring("sv.see.level".length)
+            else -> continue
+        }.toIntOrNull()
+        if (level != null && level in 1..100) return true
+    }
+    return false
+}
+
+@PublishedApi
+internal fun isVisibleToImpl(target: Player, viewer: CommandSender?): Boolean {
+    if (viewer !is Player || viewer.uniqueId == target.uniqueId) return true
+    if (!viewer.canSee(target)) return false
+    if (!target.isVanished()) return true
+    val pv = runCatching {
+        val pm = viewer.server.pluginManager
+        (pm.getPlugin("PremiumVanish") ?: pm.getPlugin("SuperVanish"))?.takeIf { it.isEnabled }
+    }.getOrNull()
+    if (pv != null) {
+        val method = vanishApiCanSee(pv.javaClass.classLoader) ?: return false
+        return runCatching { method.invoke(null, viewer, target) as Boolean }.getOrDefault(false)
+    }
+    return seesVanishedImpl(viewer)
+}
+
 /**
  * Whether this sender has permission to see vanished players (`pv.see`, `sv.see`, `pv.see.level<1..100>`,
  * `sv.see.level<1..100>`, `essentials.vanish.see`, or `cmi.seevanished`), for checks across servers where
  * [isVisibleTo] cannot be asked of a [Player] instance on another server. Always true for the console.
  */
 @Suppress("NOTHING_TO_INLINE")
-inline fun CommandSender?.seesVanished(): Boolean =
-    this !is Player || hasPermission("pv.see") || hasPermission("sv.see") ||
-        hasPermission("essentials.vanish.see") || hasPermission("cmi.seevanished") ||
-        (1..100).any { hasPermission("pv.see.level$it") || hasPermission("sv.see.level$it") }
+inline fun CommandSender?.seesVanished(): Boolean = seesVanishedImpl(this)
 
 /**
  * Whether [viewer] may know this player is online: always true for the console (`null` or non-player) and for the
@@ -61,23 +113,7 @@ inline fun CommandSender?.seesVanished(): Boolean =
  * that SuperVanish/PremiumVanish (when loaded) or [seesVanished] lets [viewer] see them.
  */
 @Suppress("NOTHING_TO_INLINE")
-inline fun Player.isVisibleTo(viewer: CommandSender?): Boolean {
-    if (viewer !is Player || viewer.uniqueId == uniqueId) return true
-    if (!viewer.canSee(this)) return false
-    if (!isVanished()) return true
-    val pv = runCatching {
-        val pm = viewer.server.pluginManager
-        (pm.getPlugin("PremiumVanish") ?: pm.getPlugin("SuperVanish"))?.takeIf { it.isEnabled }
-    }.getOrNull()
-    if (pv != null) {
-        return runCatching {
-            Class.forName("de.myzelyam.api.vanish.VanishAPI", false, pv.javaClass.classLoader)
-                .getMethod("canSee", Player::class.java, Player::class.java)
-                .invoke(null, viewer, this) as Boolean
-        }.getOrDefault(false)
-    }
-    return viewer.seesVanished()
-}
+inline fun Player.isVisibleTo(viewer: CommandSender?): Boolean = isVisibleToImpl(this, viewer)
 
 /** The online players on this server that [viewer] is allowed to see (see [isVisibleTo]). */
 @Suppress("NOTHING_TO_INLINE")

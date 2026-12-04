@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.xalitoria"
-version = "0.3.0"
+version = "0.3.1"
 
 dependencies {
     api(libs.mixbox)
@@ -32,4 +32,5 @@ kotlin {
 
 tasks.test {
     useJUnitPlatform()
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }

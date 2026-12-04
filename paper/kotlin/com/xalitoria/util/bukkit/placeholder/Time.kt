@@ -13,36 +13,42 @@ val Long.placeholderable get() = object : Placeholderable {
     override fun setPlaceholders(message: String, prefix: String): String =
         setPlaceholders(message, prefix, null)
     fun setPlaceholders(message: String, prefix: String = placeholderPrefix, player: Player?): String {
+        if (!message.contains("{$prefix", ignoreCase = true)) return message
         val duration = this@placeholderable.milliseconds
-        val escaped = Regex.escape(prefix)
-        return message
-            .replace(Regex("\\{${escaped}duration_(.+?)\\}", IGNORE_CASE)) { match ->
-                when (match.groupValues[1].lowercase()) {
-                    "years" -> duration.inWholeDays.div(365)
-                    "months" -> duration.inWholeDays.mod(365).div(30)
-                    "weeks" -> duration.inWholeDays.mod(30).div(7)
-                    "days" -> duration.inWholeDays
-                    "hours" -> duration.inWholeHours.mod(24)
-                    "minutes" -> duration.inWholeMinutes.mod(60)
-                    "seconds" -> duration.inWholeSeconds.mod(60)
-                    "ticks" -> duration.inWholeMilliseconds.div(50).mod(20)
-                    "milliseconds" -> duration.inWholeMilliseconds
-                    else -> runCatching {
-                        DateTimeFormatter.ofPattern(match.groupValues[1], US)
-                            .withZone(/* player.zoneId ?: */ ZoneOffset.systemDefault())
-                            .format(Instant.ofEpochMilli(this@placeholderable))
-                    }.getOrDefault(match.value)
-                }.toString()
+        return PlayerValues.fillIgnoreCase(message, prefix) { key, raw ->
+            when {
+                key.startsWith("duration_") -> {
+                    val format = raw.substring("duration_".length)
+                    when (format.lowercase()) {
+                        "years" -> duration.inWholeDays.div(365)
+                        "months" -> duration.inWholeDays.mod(365).div(30)
+                        "weeks" -> duration.inWholeDays.mod(30).div(7)
+                        "days" -> duration.inWholeDays
+                        "hours" -> duration.inWholeHours.mod(24)
+                        "minutes" -> duration.inWholeMinutes.mod(60)
+                        "seconds" -> duration.inWholeSeconds.mod(60)
+                        "ticks" -> duration.inWholeMilliseconds.div(50).mod(20)
+                        "milliseconds" -> duration.inWholeMilliseconds
+                        else -> runCatching {
+                            DateTimeFormatter.ofPattern(format, US)
+                                .withZone(/* player.zoneId ?: */ ZoneOffset.systemDefault())
+                                .format(Instant.ofEpochMilli(this@placeholderable))
+                        }.getOrNull()
+                    }?.toString()
+                }
+                else -> when (key) {
+                    "years" -> duration.inWholeDays.div(365).toString()
+                    "months" -> duration.inWholeDays.div(30).toString()
+                    "weeks" -> duration.inWholeDays.div(7).toString()
+                    "days" -> duration.inWholeDays.toString()
+                    "hours" -> duration.inWholeHours.toString()
+                    "minutes" -> duration.inWholeMinutes.toString()
+                    "seconds" -> duration.inWholeSeconds.toString()
+                    "ticks" -> duration.inWholeMilliseconds.div(50).toString()
+                    "milliseconds" -> duration.inWholeMilliseconds.toString()
+                    else -> null
+                }
             }
-            .replace("{${prefix}years}", duration.inWholeDays.div(365).toString(), true)
-            .replace("{${prefix}months}", duration.inWholeDays.div(30).toString(), true)
-            .replace("{${prefix}weeks}", duration.inWholeDays.div(7).toString(), true)
-            .replace("{${prefix}days}", duration.inWholeDays.toString(), true)
-            .replace("{${prefix}hours}", duration.inWholeHours.toString(), true)
-            .replace("{${prefix}minutes}", duration.inWholeMinutes.toString(), true)
-            .replace("{${prefix}seconds}", duration.inWholeSeconds.toString(), true)
-            .replace("{${prefix}ticks}", duration.inWholeMilliseconds.div(50).toString(), true)
-            .replace("{${prefix}milliseconds}", duration.inWholeMilliseconds.toString(), true)
-            .replace("{$prefix}", duration.inWholeMilliseconds.div(50).toString(), true)
+        }.replace("{$prefix}", duration.inWholeMilliseconds.div(50).toString(), true)
     }
 }

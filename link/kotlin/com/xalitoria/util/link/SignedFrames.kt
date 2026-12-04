@@ -42,6 +42,7 @@ class SignedFrames(
     /** [body] signed with [secret], made at [now] (milliseconds since the epoch). Throws when there is no secret or it is too big. */
     fun seal(secret: String, body: ByteArray, now: Long = System.currentTimeMillis()): ByteArray {
         require(secret.isNotBlank()) { "There is no secret to sign with" }
+        require(body.isNotEmpty()) { "A message body must not be empty" }
         val inner = ByteArrayOutputStream(HEADER + body.size).also { bytes ->
             DataOutputStream(bytes).apply {
                 writeByte(VERSION)

@@ -39,9 +39,11 @@ enum class CodedColor(
 
     companion object {
         operator fun get(code: Char): CodedColor? = entries.find { it.code.equals(code, true) }
-        operator fun get(query: String): CodedColor? =
-            if (query.length == 1) get(query.first())
-            else entries.find { it.name.equals(query, true) || it.hexFg == Color[query]?.hexFg }
+        operator fun get(query: String): CodedColor? {
+            if (query.length == 1) return get(query.first())
+            val resolvedHex = Color[query]?.hexFg
+            return entries.find { it.name.equals(query, true) || (resolvedHex != null && it.hexFg == resolvedHex) }
+        }
 
         fun nearest(color: Color): CodedColor = entries.minBy { color.distance(it.color) }
     }

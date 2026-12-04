@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import java.util.logging.Level
 import java.util.logging.Logger
 
 val GCOMP = GsonComponentSerializer.gson()
@@ -58,11 +59,12 @@ infix fun Audience.fail(message: String?) { message?.let(::fail) }
 fun Logger.send(message: String, vararg replace: Any?) { message.formatArgs(*replace).toComponent().let(PLAIN::serialize).let(::info) }
 fun Logger.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }
 fun Logger.info(message: String, vararg replace: Any?) { send(INFO_COLOR + message, *replace) }
-fun Logger.warn(message: String, vararg replace: Any?) { send(WARN_COLOR + message, *replace) }
-fun Logger.fail(message: String, vararg replace: Any?) { send(FAIL_COLOR + message, *replace) }
+fun Logger.warn(message: String, vararg replace: Any?) { (WARN_COLOR + message).formatArgs(*replace).toComponent().let(PLAIN::serialize).let(::warning) }
+fun Logger.fail(message: String, vararg replace: Any?) { (FAIL_COLOR + message).formatArgs(*replace).toComponent().let(PLAIN::serialize).let(::severe) }
 fun Logger.fail(message: String, throwable: Throwable, vararg replace: Any?) {
-    // The stack trace is appended after parsing: its `<init>` style names are not tags.
-    fail(message + "\n" + throwable.stackTraceToString(), *replace)
+    // Passed to Logger.log so the stack trace never runs through formatArgs or MiniMessage (`<init>` is not a tag).
+    val rendered = (FAIL_COLOR + message).formatArgs(*replace).toComponent().let(PLAIN::serialize)
+    log(Level.SEVERE, rendered, throwable)
 }
 
 infix fun Logger.send(message: String?) { message?.let(::send) }

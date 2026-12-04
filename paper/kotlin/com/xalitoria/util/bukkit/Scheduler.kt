@@ -1,14 +1,15 @@
 package com.xalitoria.util.bukkit
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.completeWith
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.bukkit.Location
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Entity
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
+import kotlin.coroutines.resumeWithException
 
 /*
  * Scheduling that runs on Paper and on Folia. The Bukkit scheduler (`server.scheduler`) does not exist on Folia, where
@@ -113,7 +114,16 @@ fun CommandSender.runOwnedLater(plugin: Plugin, ticks: Long, block: () -> Unit) 
 
 /** Runs [block] on the global region and returns what it returns, or throws what it threw. */
 suspend fun <T> Plugin.onGlobalThread(block: () -> T): T {
-    val result = CompletableDeferred<T>()
-    runTask { result.completeWith(runCatching(block)) }
-    return result.await()
+    if (!isEnabled) throw CancellationException("Plugin $name is disabled")
+    return suspendCancellableCoroutine { cont ->
+        val task = try {
+            runTask {
+                if (cont.isActive) cont.resumeWith(runCatching(block))
+            }
+        } catch (e: Throwable) {
+            cont.resumeWithException(e)
+            return@suspendCancellableCoroutine
+        }
+        cont.invokeOnCancellation { task.cancel() }
+    }
 }

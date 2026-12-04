@@ -12,6 +12,7 @@ fun parseDuration(key: String, text: String): Duration {
     } catch (e: IllegalArgumentException) {
         throw IllegalArgumentException("$key: '$text' is not a time. Write it like 30s, 5m, 2h or 1h 30m", e)
     }
-    require(!parsed.isNegative() && parsed.isFinite()) { "$key: '$text' must not be negative" }
+    require(parsed.isFinite()) { "$key: '$text' must be finite" }
+    require(!parsed.isNegative()) { "$key: '$text' must not be negative" }
     return parsed
 }

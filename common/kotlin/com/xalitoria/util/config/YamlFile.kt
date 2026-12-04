@@ -5,9 +5,11 @@ import com.charleskorn.kaml.YamlConfiguration
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import java.nio.charset.MalformedInputException
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 
@@ -19,6 +21,7 @@ class YamlFile<T>(
         configuration = YamlConfiguration(strictMode = false, encodeDefaults = true)
     )
 ) {
+    @Volatile
     var data: T = default()
         private set
 
@@ -48,8 +51,16 @@ class YamlFile<T>(
         onBackup: (backup: Path, error: Exception) -> Unit = { _, _ -> },
     ): Path? {
         return try {
-            load(copyDefaultFromResources)
-            validate(data)
+            copyDefaultFromResources(path)
+            if (!path.exists()) {
+                val d = default()
+                validate(d)
+                save(d)
+            } else {
+                val loaded = yaml.decodeFromString(serializer, Files.readString(path))
+                validate(loaded)
+                data = loaded
+            }
             null
         } catch (e: Exception) {
             if (!isBrokenConfigError(e) || !path.exists()) throw e
@@ -70,9 +81,21 @@ class YamlFile<T>(
     }
 
     fun save(value: T = this.data) {
-        path.parent?.createDirectories()
+        val dir = path.parent
+        dir?.createDirectories()
         val text = yaml.encodeToString(serializer, value)
-        Files.writeString(path, text)
+        val tmp = Files.createTempFile(dir ?: Path.of("."), path.fileName.toString(), ".tmp")
+        try {
+            Files.writeString(tmp, text)
+            try {
+                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } catch (e: Throwable) {
+            runCatching { Files.deleteIfExists(tmp) }
+            throw e
+        }
         this.data = value
     }
 

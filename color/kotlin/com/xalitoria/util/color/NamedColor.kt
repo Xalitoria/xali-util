@@ -1616,9 +1616,14 @@ enum class NamedColor(override val hexFg: Int): AnsiColor  {
     override fun toString(): String = "{#${name.lowercase()}}"
 
     companion object {
-        operator fun get(query: String): NamedColor? = entries.find {
-            it.name.replace("_", "").equals(query.replace("_", ""), true)
+        private val byKey: Map<String, NamedColor> = HashMap<String, NamedColor>(NamedColor.entries.size * 2).apply {
+            for (entry in NamedColor.entries) {
+                putIfAbsent(entry.name.replace("_", "").lowercase(), entry)
+            }
         }
+
+        operator fun get(query: String): NamedColor? =
+            byKey[query.replace("_", "").lowercase()]
 
         fun nearest(color: Color): NamedColor = entries.minBy { color.distance(it.color) }
     }

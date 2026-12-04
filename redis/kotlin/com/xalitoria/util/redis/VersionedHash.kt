@@ -35,7 +35,7 @@ class VersionedHash(
      * that is newer than the copy held (a removal also when just as new).
      */
     fun assign(client: RedisClient, key: String, age: Long, value: String?): Assigned =
-        when (val result = client.eval(ASSIGN, listOf(hash, channel), listOf(key, age.toString(), field(value)))) {
+        when (val result = client.eval(ASSIGN, listOf(hash, channel), listOf(key, age.coerceAtLeast(0L).toString(), field(value)))) {
             is Long -> Assigned.Taken(result)
             else -> Assigned.Newer(text(result)?.let { decode(key, it) })
         }
@@ -67,6 +67,7 @@ class VersionedHash(
          * time it was given, or the copy held when that is newer.
          */
         private const val ASSIGN = """
+            if redis.replicate_commands then redis.replicate_commands() end
             local time = redis.call('TIME')
             local modified = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000) - tonumber(ARGV[2])
             local current = redis.call('HGET', KEYS[1], ARGV[1])

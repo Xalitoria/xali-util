@@ -5,6 +5,7 @@ import redis.clients.jedis.HostAndPort
 import redis.clients.jedis.Jedis
 import redis.clients.jedis.JedisPubSub
 import redis.clients.jedis.RedisClient
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /** Where a [RedisLink] and a [VersionedHash] say what they do. `debug` is for what is only noise when all is well. */
@@ -46,7 +47,14 @@ class RedisLink(
         fun disconnected() {}
     }
 
+    private val uniqueChannels = channels.distinct()
+
+    init {
+        require(uniqueChannels.isNotEmpty()) { "RedisLink requires at least one channel" }
+    }
+
     private val address = HostAndPort(config.host, config.port)
+    private val started = AtomicBoolean(false)
 
     @Volatile
     private var running = true
@@ -65,11 +73,15 @@ class RedisLink(
     private var subscription: JedisPubSub? = null
 
     @Volatile
+    private var subscriber: Jedis? = null
+
+    @Volatile
     private var thread: Thread? = null
 
     val connected: Boolean get() = commands != null
 
     fun start() {
+        if (!started.compareAndSet(false, true)) return
         thread = thread(isDaemon = true, name = threadName) { loop() }
     }
 
@@ -90,12 +102,13 @@ class RedisLink(
             try {
                 // Subscribing holds its connection, which waits on the channels for as long as it likes: Jedis lifts the
                 // timeout for that, so the one set here still ends a login that is never answered.
-                Jedis(address, login.socketTimeoutMillis(5_000).autoNegotiateProtocol(false).build()).use { subscriber ->
+                Jedis(address, login.socketTimeoutMillis(5_000).autoNegotiateProtocol(false).build()).use { sub ->
+                    subscriber = sub
                     val pubsub = object : JedisPubSub() {
                         override fun onSubscribe(channel: String, subscribedChannels: Int) {
                             // Closed while connecting: this one is not wanted any more.
                             if (!running) return unsubscribe()
-                            if (subscribedChannels < channels.size) return
+                            if (subscribedChannels < uniqueChannels.size) return
                             // After subscribing, so that nothing published in between is missed.
                             commands = client
                             wait = 1
@@ -103,17 +116,20 @@ class RedisLink(
                             attempt = 0
                             reached = true
                             attempted = true
-                            log.info("Connected to Redis at ${config.address}, listening on ${channels.joinToString()}")
-                            listener.connected()
+                            log.info("Connected to Redis at ${config.address}, listening on ${uniqueChannels.joinToString()}")
+                            runCatching { listener.connected() }.onFailure { log.warn("Redis connected listener failed", it) }
                         }
 
                         override fun onMessage(channel: String, message: String) {
-                            if (running) listener.message(channel, message)
+                            if (running) {
+                                runCatching { listener.message(channel, message) }
+                                    .onFailure { log.warn("Redis message listener failed on $channel", it) }
+                            }
                         }
                     }
                     if (!running) return
                     subscription = pubsub
-                    subscriber.subscribe(pubsub, *channels.toTypedArray())
+                    sub.subscribe(pubsub, *uniqueChannels.toTypedArray())
                 }
             } catch (e: Exception) {
                 if (running) {
@@ -130,6 +146,7 @@ class RedisLink(
             } finally {
                 commands = null
                 subscription = null
+                subscriber = null
                 runCatching { client.close() }
                 runCatching { listener.disconnected() }
             }
@@ -145,7 +162,7 @@ class RedisLink(
 
     override fun close() {
         running = false
-        runCatching { subscription?.unsubscribe() }
+        runCatching { subscriber?.close() }
         thread?.interrupt()
     }
 }

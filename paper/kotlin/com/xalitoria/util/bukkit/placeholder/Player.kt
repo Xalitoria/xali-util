@@ -1,6 +1,7 @@
 package com.xalitoria.util.bukkit.placeholder
 
 import com.xalitoria.util.message.escapeTagOpenings
+import com.xalitoria.util.message.verbatim
 import com.xalitoria.util.bukkit.SenderPlayer
 import com.xalitoria.util.bukkit.TargetPlayer
 import com.xalitoria.util.bukkit.isVisibleTo
@@ -126,10 +127,10 @@ private fun online(player: Player, key: String, raw: String): String? {
     }
     val inventory = player.inventory
     return when (key) {
-        "display_name", "displayname" -> LEGACY.serialize(player.displayName())
-        "display_name_plain" -> PLAIN.serialize(player.displayName())
-        "list_name" -> LEGACY.serialize(player.playerListName())
-        "custom_name" -> player.customName()?.let(LEGACY::serialize) ?: player.name
+        "display_name", "displayname" -> LEGACY.serialize(player.displayName()).escapeTagOpenings()
+        "display_name_plain" -> PLAIN.serialize(player.displayName()).verbatim()
+        "list_name" -> LEGACY.serialize(player.playerListName()).escapeTagOpenings()
+        "custom_name" -> player.customName()?.let(LEGACY::serialize)?.escapeTagOpenings() ?: player.name
         "ip" -> player.address?.address?.hostAddress.orEmpty()
         "game_mode" -> player.gameMode.name
         "gamemode" -> player.gameMode.name
@@ -138,7 +139,7 @@ private fun online(player: Player, key: String, raw: String): String? {
         "locale_country" -> player.locale().country
         "locale_display_country" -> player.locale().displayCountry
         "locale_display_name" -> player.locale().displayName
-        "client_brand" -> player.clientBrandName ?: "unknown"
+        "client_brand" -> player.clientBrandName?.verbatim() ?: "unknown"
 
         "world" -> player.world.name
         "world_type" -> when (player.world.environment) {

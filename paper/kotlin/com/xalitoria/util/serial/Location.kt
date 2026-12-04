@@ -35,7 +35,7 @@ object LocationSerializer : KSerializer<Location> {
 
     override fun serialize(encoder: Encoder, value: Location) {
         val c = encoder.beginStructure(descriptor)
-        c.encodeNullableSerializableElement(descriptor, 0, UuidSerializer.nullable, value.world.uid)
+        c.encodeNullableSerializableElement(descriptor, 0, UuidSerializer.nullable, value.world?.uid)
         c.encodeSerializableElement(descriptor, 1, VectorSerializer, value.position)
         c.encodeSerializableElement(descriptor, 2, VectorSerializer, value.direction)
         c.endStructure(descriptor)
@@ -60,7 +60,7 @@ object LocationSerializer : KSerializer<Location> {
 
         position ?: throw SerializationException("Position is null")
         return Location(
-            world?.let { Bukkit.getWorld(it) },
+            world?.let { it.toUuidOrNull()?.let(Bukkit::getWorld) ?: Bukkit.getWorld(it) },
             position.x,
             position.y,
             position.z
@@ -116,8 +116,10 @@ data class LocationData(
     var world: World?
         get() {
             val result = worldId?.let { Bukkit.getWorld(it) } ?: worldName?.let { Bukkit.getWorld(it) }
-            worldId = result?.uid
-            worldName = result?.name ?: worldName
+            if (result != null) {
+                worldId = result.uid
+                worldName = result.name
+            }
             return result
         }
         set(v) {
@@ -151,18 +153,31 @@ data class LocationData(
 
     var location: XLocation
         get() = XLocation(world, posX, posY, posZ).setDirection(XVector(rotX, rotY, rotZ))
-        set(v) { position = v.position; rotation = v.direction }
+        set(v) {
+            world = v.world
+            position = v.position
+            rotation = v.direction
+        }
 
     override fun setPlaceholders(message: String, prefix: String): String {
-        val escaped = Regex.escape(prefix)
-        return message
-            .replace("\\{${escaped}pos(?:ition)?_x\\}".toRegex(), posX.formatCoord())
-            .replace("\\{${escaped}pos(?:ition)?_y\\}".toRegex(), posY.formatCoord())
-            .replace("\\{${escaped}pos(?:ition)?_z\\}".toRegex(), posZ.formatCoord())
-            .replace("\\{${escaped}rot(?:ation)?_x\\}".toRegex(), rotX.formatCoord())
-            .replace("\\{${escaped}rot(?:ation)?_y\\}".toRegex(), rotY.formatCoord())
-            .replace("\\{${escaped}rot(?:ation)?_z\\}".toRegex(), rotZ.formatCoord())
-            .let { world?.placeholderable?.setPlaceholders(it, prefix) ?: it }
+        if (!message.contains("{$prefix")) return message
+        var out = message
+            .replace("{${prefix}pos_x}", posX.formatCoord())
+            .replace("{${prefix}position_x}", posX.formatCoord())
+            .replace("{${prefix}pos_y}", posY.formatCoord())
+            .replace("{${prefix}position_y}", posY.formatCoord())
+            .replace("{${prefix}pos_z}", posZ.formatCoord())
+            .replace("{${prefix}position_z}", posZ.formatCoord())
+            .replace("{${prefix}rot_x}", rotX.formatCoord())
+            .replace("{${prefix}rotation_x}", rotX.formatCoord())
+            .replace("{${prefix}rot_y}", rotY.formatCoord())
+            .replace("{${prefix}rotation_y}", rotY.formatCoord())
+            .replace("{${prefix}rot_z}", rotZ.formatCoord())
+            .replace("{${prefix}rotation_z}", rotZ.formatCoord())
+        if (out.contains("{$prefix")) {
+            out = world?.placeholderable?.setPlaceholders(out, prefix) ?: out
+        }
+        return out
     }
 
     override fun equals(other: Any?): Boolean {
@@ -192,9 +207,12 @@ data class LocationData(
 
     companion object {
         private const val RADIANS_TO_DEGREES = 57.29577951308232
+        private val threadFormat = ThreadLocal.withInitial {
+            DecimalFormat("#.###").apply { roundingMode = RoundingMode.HALF_UP }
+        }
         @Transient
         var df3 = DecimalFormat("#.###").apply { roundingMode = RoundingMode.HALF_UP }
-        fun Double.formatCoord(): String = df3.format(this)
-        fun Float.formatCoord(): String = df3.format(this)
+        fun Double.formatCoord(): String = threadFormat.get().format(this)
+        fun Float.formatCoord(): String = threadFormat.get().format(this)
     }
 }

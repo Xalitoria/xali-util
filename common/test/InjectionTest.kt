@@ -1,4 +1,5 @@
 import com.xalitoria.util.message.PLAIN
+import com.xalitoria.util.message.PageMeta
 import com.xalitoria.util.message.SafeFiller
 import com.xalitoria.util.message.escapeUnclosedTags
 import com.xalitoria.util.message.send
@@ -116,5 +117,18 @@ class InjectionTest {
         assertEquals("<red>a</red> <3 \\<b", "<red>a</red> <3 <b".escapeUnclosedTags())
         assertEquals("<hover:show_text:'a > b'>c", "<hover:show_text:'a > b'>c".escapeUnclosedTags())
         assertEquals("\\<red> \\<hover:show_text:'>", "\\<red> <hover:show_text:'>".escapeUnclosedTags())
+    }
+
+    @Test
+    fun `fillPage command strips color codes that could expand into tags inside quotes`() {
+        val filled = filler.fillPage(
+            "<click:run_command:'/{command} {next_page}'>Next</click>",
+            PageMeta.of(25, 1, 10),
+            "chatlog &cfoo {#red}bar",
+        )
+        assertTrue(!filled.contains("&"), filled)
+        assertTrue(!filled.contains("{"), filled)
+        val rendered = sent(filled)
+        assertEquals("/chatlog cfoo #redbar 2", (rendered.clickEvent()?.payload() as? ClickEvent.Payload.Text)?.value())
     }
 }

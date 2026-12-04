@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The values of the player placeholders that need no server: how a yaw is written as a direction, how a world's time is written as a
@@ -55,6 +56,9 @@ internal object PlayerValues {
     fun date(millis: Long): String =
         if (millis <= 0) "" else DATE.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(millis))
 
+    private val patternCache = ConcurrentHashMap<String, Regex>()
+    private val ignoreCasePatternCache = ConcurrentHashMap<String, Regex>()
+
     /**
      * Fills every `{<prefix><key>}` of [message] with what [value] answers for it, given the key as written and in lower case. A key that
      * [value] does not know, and a key that it fails on, is left as written, so what is not ours stays for the next filler.
@@ -62,7 +66,23 @@ internal object PlayerValues {
      */
     fun fill(message: String, prefix: String, value: (key: String, raw: String) -> String?): String {
         if (!message.contains("{$prefix")) return message
-        return Regex("\\{${Regex.escape(prefix)}([^{}]+)\\}").replace(message) { match ->
+        val regex = patternCache.computeIfAbsent(prefix) { Regex("\\{${Regex.escape(it)}([^{}]+)\\}") }
+        return regex.replace(message) { match ->
+            val raw = match.groupValues[1]
+            try {
+                value(raw.lowercase(Locale.ROOT), raw)
+            } catch (e: RuntimeException) {
+                null
+            } ?: match.value
+        }
+    }
+
+    fun fillIgnoreCase(message: String, prefix: String, value: (key: String, raw: String) -> String?): String {
+        if (!message.contains("{$prefix", ignoreCase = true)) return message
+        val regex = ignoreCasePatternCache.computeIfAbsent(prefix) {
+            Regex("\\{${Regex.escape(it)}([^{}]+)\\}", RegexOption.IGNORE_CASE)
+        }
+        return regex.replace(message) { match ->
             val raw = match.groupValues[1]
             try {
                 value(raw.lowercase(Locale.ROOT), raw)

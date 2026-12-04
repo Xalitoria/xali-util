@@ -10,7 +10,7 @@ class Color(red: Int, green: Int, blue: Int, strict: Boolean = false): AnsiColor
     val red: Int = if (strict) { require(red in range) { "Red component must be between 0 and 255" }; red } else red.coerceIn(range)
     val green: Int = if (strict) { require(green in range) { "Green component must be between 0 and 255" }; green } else green.coerceIn(range)
     val blue: Int = if (strict) { require(blue in range) { "Blue component must be between 0 and 255" }; blue } else blue.coerceIn(range)
-    override val hexFg: Int = (red shl 16) + (green shl 8) + blue
+    override val hexFg: Int = (this.red shl 16) + (this.green shl 8) + this.blue
 
     constructor(rgb: Int, strict: Boolean = false) : this(
         rgb shr 16 and 0xFF,
@@ -70,12 +70,13 @@ class Color(red: Int, green: Int, blue: Int, strict: Boolean = false): AnsiColor
         const val ANSI_ESC = "\u001B["
         val ANSI_LINK = CodedColor.AQUA.ansiFg
         private val range = 0..255
+        private val hexQueryRegex = "^#?((?:[a-f0-9]{3}){1,2})$".toRegex(IGNORE_CASE)
 
         /**
          * @return The [Color] object or null, if invalid.
          */
         operator fun get(query: String): Color? {
-            val match = "^#?((?:[a-f0-9]{3}){1,2})$".toRegex(IGNORE_CASE).find(query)?.groupValues[1]
+            val match = hexQueryRegex.find(query)?.groupValues?.get(1)
                 ?: return NamedColor[query]?.color
             return if (match.length == 6) match else {
                 val result = StringBuilder(6)
