@@ -110,6 +110,6 @@ class LocalizedPlaceholders private constructor(
 }
 
 /** [message] with [placeholders] filled in, sent as [send] does. */
-fun org.bukkit.command.CommandSender.send(message: String, placeholders: LocalizedPlaceholders) {
+fun net.kyori.adventure.audience.Audience.send(message: String, placeholders: LocalizedPlaceholders) {
     send(placeholders.fill(message))
 }

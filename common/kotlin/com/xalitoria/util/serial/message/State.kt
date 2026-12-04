@@ -19,4 +19,14 @@ open class State(
 
     override fun setPlaceholders(message: String, prefix: String): String = message
         .replace("{${prefix}state}", message)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is State || javaClass != other.javaClass) return false
+        return `true` == other.`true` && `false` == other.`false`
+    }
+
+    override fun hashCode(): Int = 31 * (`true`?.hashCode() ?: 0) + (`false`?.hashCode() ?: 0)
+
+    override fun toString(): String = "State(true=$`true`, false=$`false`)"
 }

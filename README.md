@@ -1,9 +1,21 @@
 # xali-util
 
-**xali-util** is the library the Xali plugins share: Bukkit helpers, message sending and formatting, YAML configuration
-files, kotlinx.serialization serializers for Bukkit and JDK types, and Brigadier command helpers. It is published as
-`com.xalitoria:util` and targets Java 11. Three libraries that the plugins also share live in this repository and are published
-on their own: [`color`](color/README.md), [`link`](#link-signed-plugin-messages), [`database`](#database-opening-a-plugins-database) and [`redis`](#redis-a-connection-that-is-kept-and-values-where-the-newest-save-wins).
+**xali-util** is the family of libraries the Xali plugins share, split by platform so Velocity proxies and `common`
+modules never pull Paper or Bukkit classes onto their classpath:
+
+- [`common`](#usage) (`com.xalitoria.util:common`, Java 11) — platform-independent helpers: Adventure `Audience` and `Logger`
+  messaging, `Pager`, `LocalizedPlaceholders`, `SafeFiller`, `YamlFile`, `DatabaseConfig`, `OfflineCache`, `ForwardingSecret`,
+  leaderboard `Period`/`PeriodClock`, durations/ticks, and `com.xalitoria.util.serial.message` (`State`, `Recipient`, `StringList`).
+- [`paper`](#usage) (`com.xalitoria.util:paper`, Java 11) — depends on `common` and adds Paper/Folia helpers: Folia-safe
+  schedulers, Brigadier helpers, player/vanish visibility, built-in player/world/time placeholders, `Location`/`Vector`
+  serializers, and relational Bukkit `Recipient` extensions.
+- [`velocity`](#usage) (`com.xalitoria.util:velocity`, Java 17) — depends on `common` and adds Velocity proxy helpers:
+  Brigadier command/permission helpers, scheduler and coroutine scope helpers, SLF4J logger formatting, and Velocity
+  `Player` `Recipient` extensions.
+
+Four sibling libraries live in this repository and are published on their own under `com.xalitoria`: [`color`](color/README.md),
+[`link`](#link-signed-plugin-messages), [`database`](#database-opening-a-plugins-database) and
+[`redis`](#redis-a-connection-that-is-kept-and-values-where-the-newest-save-wins).
 Their packages are `com.xalitoria.util.color`, `com.xalitoria.util.link`, `com.xalitoria.util.database` and `com.xalitoria.util.redis`.
 
 ## Contents
@@ -23,19 +35,36 @@ Their packages are `com.xalitoria.util.color`, `com.xalitoria.util.link`, `com.x
 
 ### Using the library
 
-The plugins use `util` as a published artifact, declared in the version catalog (`libs.xalicraft.util` in
-`xali-gradle/libs.versions.toml`). A plugin lists it with `api(...)`, so the server downloads it when the plugin loads (see the
-[Gradle plugin](../xali-gradle/README.md#loading-libraries)):
+The plugins use `util` as published artifacts declared in the version catalog (`libs.xalicraft.util.common`,
+`libs.xalicraft.util.paper`, and `libs.xalicraft.util.velocity` in `xali-gradle/libs.versions.toml`). A platform plugin
+lists its platform artifact with `api(...)` (which re-exports `common`), so the server or proxy downloads it when the
+plugin loads (see the [Gradle plugin](../xali-gradle/README.md#loading-libraries)):
 
 **File** `chat/paper/build.gradle.kts`
 
 ```kotlin
 dependencies {
-    api(libs.xalicraft.util)
+    api(libs.xalicraft.util.paper)
 }
 ```
 
-`util` builds on [`color`](color/README.md), which lives in this repository (`util/color`) and is published on its own; its pom names the
+**File** `friends/velocity/build.gradle.kts`
+
+```kotlin
+dependencies {
+    api(libs.xalicraft.util.velocity)
+}
+```
+
+**File** `friends/common/build.gradle.kts`
+
+```kotlin
+dependencies {
+    compileOnly(libs.xalicraft.util.common)
+}
+```
+
+`util:common` builds on [`color`](color/README.md), which lives in this repository (`util/color`) and is published on its own; its pom names the
 `color` version it was built against.
 
 In the workspace the plugins compile and test against the checked-out `util`, so a change to it is seen at once (see
@@ -46,38 +75,38 @@ them only after it is published. To try one, publish it to the local Maven repos
 user $ ./gradlew publishToMavenLocal
 ```
 
-After a release, raise the version in `xali-gradle/libs.versions.toml`.
+After a release, raise the versions in `xali-gradle/libs.versions.toml`.
 
 ### Publishing
 
-Publish `color` first: the pom of `util` names the `color` version it was built against. Publish `util` before `database`
-for the same reason. `link` and `redis` have no Xali dependency and can go at any time.
+Publish `color` first, then `common`, then `paper`, `velocity`, and `database` (their POMs name the versions they were
+built against). `link` and `redis` have no Xali dependency and can go at any time.
 
 ```console
-user $ ./gradlew :util:color:publish :util:publish :util:link:publish :util:database:publish :util:redis:publish
+user $ ./gradlew :util:color:publish :util:common:publish :util:paper:publish :util:velocity:publish :util:link:publish :util:database:publish :util:redis:publish
 ```
 
 The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
 `MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`. A release can be overwritten,
-but a server that already downloaded it keeps its copy until `libraries/com/xalitoria/util/<version>` is deleted. Then raise
-`xalicraft-util` in `xali-gradle/libs.versions.toml`.
+but a server that already downloaded it keeps its copy until `libraries/com/xalitoria/util/<part>/<version>` is deleted. Then raise
+`xalicraft-util-common`, `xalicraft-util-paper`, and `xalicraft-util-velocity` in `xali-gradle/libs.versions.toml`.
 
 ## Usage
 
 All packages are under `com.xalitoria.util`.
 
-| Package | Holds |
-|---|---|
-| `bukkit` | Scheduler helpers that run on Paper and on Folia (see below), `Plugin.coroutineScope()` and `Plugin.runConsoleCommand()`, permission helpers (`Permissible.hasAnyPermission` and others), player lookup and visibility (`Server.findOnlinePlayer`, `findKnownPlayer`, `visiblePlayers`, `visiblePlayerNames`, `Player.isVanished`, `Player.isVisibleTo`, `CommandSender.seesVanished`, `OfflinePlayer.nameOrId`), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` (with `CommandResult.PASS()` as `1`, Brigadier's success, and `FAIL()` as `0`), `getPlayer`, `suggestMatching` and `Commands.register(plugin, ...)`, which warns about a command name that another plugin holds. |
-| `bukkit.placeholder` | `PlayerPlaceholder` and the player, time and world placeholders, see [Player placeholders](#player-placeholders). |
-| `message` | `send`, `pass`, `info`, `warn` and `fail` for `CommandSender` and `Logger` (colored with `PASS_COLOR` and the others), `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()` (text that shows as written when it is a message argument), `Pager`, `Placeholderable`, and `LocalizedPlaceholders` and `TimeWords`, the named and localized values below. `SafeFiller` fills a language file's templates and makes every text value verbatim on its way in, so player text cannot carry a click action (`SafeFillerTest`): never build a message by concatenating player text. |
-| `config` | `YamlFile<T>`: a YAML file read and written through kaml. Missing files are created from the defaults, unknown keys are ignored, and defaults are written out. |
-| `config` (database) | `DatabaseConfig`: the `database` section of a plugin's configuration (type, table prefix, SQLite file, MariaDB/MySQL login), with `DatabaseType`, the `DatabaseSettings` interface for plugins that add settings of their own, and the JDBC URL and driver class of a server. It only holds settings; connecting is up to the plugin. |
-| `serial` | Serializers for `BigDecimal`, `Location`, `Vector` and `UUID`, and `message` (`State`, `Recipient`, `StringList`) for configurable messages. |
-| `kotlin` | Collection helpers such as `toggle` and `stringFilter`, and `parseDuration(key, text)`, which reads `30s`, `5m` or `1h 30m` from a configuration file and names the setting when it is wrong, and `ticks { interval }`, a `Flow` that emits every interval and reads it again each cycle. |
-| `time` | The periods of a leaderboard, see [Leaderboard periods](#leaderboard-periods). |
-| `cache` | `OfflineCache<K, T>`: what a database holds of a key, kept in memory for what must not wait for it (a placeholder on a region thread). The first request starts a background read and has no answer; later ones are answered at once and read anew when old. An answer (`Read`) never changes once handed out, and a read that finishes after `put`, `invalidate`, `forget` or `clear` is dropped. |
-| `proxy` | `ForwardingSecret`: Velocity's forwarding secret as a server (`ofServer`, from `config/paper-global.yml`) and as the proxy (`ofProxy`, from the environment or `velocity.toml`), which signs the messages between a plugin's halves. `Plugin.forwardingSecret()` reads a server's. |
+| Package | Module | Holds |
+|---|---|---|
+| `bukkit` | `paper` | Scheduler helpers that run on Paper and on Folia (see below), `Plugin.coroutineScope()` and `Plugin.runConsoleCommand()`, permission helpers (`Permissible.hasAnyPermission` and others), player lookup and visibility (`Server.findOnlinePlayer`, `findKnownPlayer`, `visiblePlayers`, `visiblePlayerNames`, `Player.isVanished`, `Player.isVisibleTo`, `CommandSender.seesVanished`, `OfflinePlayer.nameOrId`), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` (with `CommandResult.PASS()` as `1`, Brigadier's success, and `FAIL()` as `0`), `getPlayer`, `suggestMatching` and `Commands.register(plugin, ...)`, which warns about a command name that another plugin holds. |
+| `bukkit.placeholder` | `paper` | `PlayerPlaceholder` and the player, time and world placeholders, see [Player placeholders](#player-placeholders). |
+| `velocity` | `velocity` | Velocity Brigadier helpers (`CommandResult`, `nextArg`, `orElse`, `suggestMatching`, `PermissionSubject.hasOptionalPermission`/`hasPermission`/`hasAnyPermission`, `CommandManager.registerBrigadier`), `ProxyServer.runTask`/`runTaskLater`/`runTaskTimer`, `ProxyServer.findOnlinePlayer`, `velocityCoroutineScope`, and `forwardingSecret(dataDirectory)`. |
+| `message` | `common` (`velocity` adds SLF4J) | `send`, `pass`, `info`, `warn` and `fail` for Adventure `Audience` and `java.util.logging.Logger` (and SLF4J `Logger` `send`, `pass`, `sendInfo`, `sendWarn`, `fail` in `util:velocity`), colored with `PASS_COLOR` and the others; `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()`, `Pager`, `Placeholderable`, `LocalizedPlaceholders`, `TimeWords`, and `SafeFiller`. |
+| `config` | `common` | `YamlFile<T>` (a YAML file read and written through kaml; missing files are created from defaults, unknown keys ignored) and `DatabaseConfig` (`DatabaseType`, `DatabaseSettings`, JDBC URL/driver). |
+| `serial` | `common` (`paper` adds `Location`, `Vector`, Bukkit `Recipient`; `velocity` adds Velocity `Recipient`) | Serializers for `BigDecimal`, `UUID`, `Location`, `Vector`, and `serial.message` (`State`, `Recipient`, `StringList`) for configurable messages. |
+| `kotlin` | `common` | Collection helpers such as `toggle` and `stringFilter`, `parseDuration(key, text)`, and `ticks { interval }`, a `Flow` that emits every interval and reads it again each cycle. |
+| `time` | `common` | The periods of a leaderboard, see [Leaderboard periods](#leaderboard-periods). |
+| `cache` | `common` | `OfflineCache<K, T>`: what a database holds of a key, kept in memory for what must not wait for it (a placeholder on a region thread). |
+| `proxy` | `common` | `ForwardingSecret`: Velocity's forwarding secret as a server (`ofServer`, from `config/paper-global.yml`) and as the proxy (`ofProxy`, from the environment or `velocity.toml`). `Plugin.forwardingSecret()` (`paper`) and `forwardingSecret(dataDirectory)` (`velocity`) wrap it. |
 
 ### Leaderboard periods
 
@@ -167,7 +196,10 @@ Where the names were here before this list was made, they keep what they had, so
 
 ```kotlin
 val config = YamlFile(dataPath.resolve("config.yml"), MainConfig.serializer(), ::MainConfig)
-config.load()                       // writes the defaults when the file is missing
+config.load()                       // strict load: writes defaults when missing, throws on parse error (for /reload)
+config.loadOrBackup { bak, err ->   // startup/upgrade load: moves a broken/incompatible file to .bak and writes defaults
+    logger.warning("Backed up broken config to ${bak.fileName}: ${err.message}")
+}
 config.data.language                // the current values
 ```
 
@@ -277,16 +309,15 @@ unless `XALI_REDIS_TEST` is set (see the root README).
 
 ## Development
 
-Sources are under `util/kotlin/com/xalitoria/util` and tests under `util/test`, one directory per package listed in
-[Usage](#usage).
+Sources are under `util/{common,paper,velocity}/kotlin/com/xalitoria/util` and tests under `util/{common,paper,velocity}/test`,
+one directory per package listed in [Usage](#usage).
 
 ```console
 user $ ./gradlew :util:test
 ```
 
 The tests cover what needs no server, such as the parsing, the filtering, the pager and what the player placeholders write
-(`PlayerPlaceholders`: directions, the clock, the ping color, dates and how names are found in a text), the in-memory `OfflineCache` (`OfflineCacheTest`: the first request, an answer that never changes once handed out, reads that fail, `put` and `invalidate` against a read under way, and sweeping) and where `ForwardingSecret` looks (`ForwardingSecretTest`). `util` is a plain Java 11 library,
-so avoid APIs newer than Java 11 (its tests run on Java 25, which the Paper API needs). Every plugin uses the public
+(`PlayerPlaceholders`: directions, the clock, the ping color, dates and how names are found in a text), the in-memory `OfflineCache` (`OfflineCacheTest`: the first request, an answer that never changes once handed out, reads that fail, `put` and `invalidate` against a read under way, and sweeping), where `ForwardingSecret` looks (`ForwardingSecretTest`), and the Velocity Brigadier/SLF4J/`Recipient` helpers (`VelocityHelpersTest`). `util:common` and `util:paper` target Java 11, and `util:velocity` targets Java 17 (all tests run on Java 25, which Adventure 5 and the Paper API need). Every plugin uses the public
 helpers, so keep names and signatures stable: the plugins see a change only after a release and a version bump.
 
 **Adding a helper**

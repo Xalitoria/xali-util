@@ -20,7 +20,7 @@ pluginManagement {
     }
     resolutionStrategy {
         eachPlugin {
-            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.3.2")
+            if (requested.id.id.startsWith("mc.xalitoria.")) useVersion("0.4.0")
         }
     }
 }
@@ -34,7 +34,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from("mc.xalitoria:xali-catalog:0.3.2")
+            from("mc.xalitoria:xali-catalog:0.4.0")
         }
     }
 }
@@ -46,4 +46,4 @@ plugins {
 rootProject.name = "util"
 
 // The libraries that come with util, each published on its own (see the README).
-include(":color", ":link", ":database", ":redis")
+include(":color", ":common", ":paper", ":velocity", ":link", ":database", ":redis")

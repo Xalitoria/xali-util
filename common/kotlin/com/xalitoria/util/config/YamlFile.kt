@@ -1,0 +1,106 @@
+package com.xalitoria.util.config
+
+import com.charleskorn.kaml.Yaml
+import com.charleskorn.kaml.YamlConfiguration
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import java.nio.charset.MalformedInputException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
+
+class YamlFile<T>(
+    private val path: Path,
+    private val serializer: KSerializer<T>,
+    private val default: () -> T,
+    private val yaml: Yaml = Yaml(
+        configuration = YamlConfiguration(strictMode = false, encodeDefaults = true)
+    )
+) {
+    var data: T = default()
+        private set
+
+    fun load(copyDefaultFromResources: (Path) -> Unit = {}) {
+        copyDefaultFromResources(path)
+
+        data = if (!path.exists()) {
+            val d = default()
+            save(d)
+            d
+        } else {
+            val text = Files.readString(path)
+            yaml.decodeFromString(serializer, text)
+        }
+    }
+
+    /**
+     * Loads [path]; if the existing file is malformed or incompatible with the current schema (for example after a
+     * plugin update), moves it aside to `<file>.bak` (or `<file>.bak.<n>` so earlier backups are never overwritten),
+     * writes the default configuration in its place, invokes [onBackup], and returns the backup path.
+     *
+     * Returns `null` when the file loaded cleanly or was created fresh because it did not exist.
+     */
+    fun loadOrBackup(
+        copyDefaultFromResources: (Path) -> Unit = {},
+        validate: (T) -> Unit = {},
+        onBackup: (backup: Path, error: Exception) -> Unit = { _, _ -> },
+    ): Path? {
+        return try {
+            load(copyDefaultFromResources)
+            validate(data)
+            null
+        } catch (e: Exception) {
+            if (!isBrokenConfigError(e) || !path.exists()) throw e
+            val backup = backup(path)
+            copyDefaultFromResources(path)
+            if (path.exists()) {
+                val text = Files.readString(path)
+                val loaded = yaml.decodeFromString(serializer, text)
+                validate(loaded)
+                data = loaded
+            } else {
+                val defaults = default()
+                save(defaults)
+            }
+            onBackup(backup, e)
+            backup
+        }
+    }
+
+    fun save(value: T = this.data) {
+        path.parent?.createDirectories()
+        val text = yaml.encodeToString(serializer, value)
+        Files.writeString(path, text)
+        this.data = value
+    }
+
+    companion object {
+        /** Whether [error] indicates a malformed or schema-incompatible configuration rather than an I/O failure. */
+        fun isBrokenConfigError(error: Throwable): Boolean =
+            error is SerializationException || error is IllegalArgumentException || error is MalformedInputException
+
+        /**
+         * Moves [path] aside to `<name>.bak` (or `<name>.bak.1`, `<name>.bak.2`, ... if earlier backups already exist)
+         * without overwriting an existing backup, and returns the created backup path.
+         */
+        fun backup(path: Path): Path {
+            val fileName = path.fileName.toString()
+            var index = 0
+            while (true) {
+                val suffix = if (index == 0) ".bak" else ".bak.$index"
+                val candidate = path.resolveSibling(fileName + suffix)
+                if (candidate.exists()) {
+                    index++
+                    continue
+                }
+                try {
+                    return Files.move(path, candidate)
+                } catch (_: FileAlreadyExistsException) {
+                    index++
+                }
+            }
+        }
+    }
+}

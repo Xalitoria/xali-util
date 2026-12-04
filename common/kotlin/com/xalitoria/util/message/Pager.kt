@@ -31,7 +31,9 @@ class Pager<T>(
         getRange(page).map { it to elements[it] }
 
     override fun setPlaceholders(message: String, prefix: String): String = message
+        .replace("{${prefix}previous_page}", (currentPage - 1).coerceAtLeast(1).toString())
         .replace("{${prefix}current_page}", currentPage.toString())
+        .replace("{${prefix}next_page}", (currentPage + 1).coerceAtMost(totalPages).toString())
         .replace("{${prefix}last_page}", totalPages.toString())
         .replace("{${prefix}per_page}", perPage.toString())
         .replace("{${prefix}elements}", elements.size.toString())

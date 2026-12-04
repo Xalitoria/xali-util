@@ -4,11 +4,11 @@ import com.xalitoria.util.color.CodedColor
 import com.xalitoria.util.color.applyColors
 import com.xalitoria.util.color.componentColors
 import com.xalitoria.util.color.unescapeGradients
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
-import org.bukkit.command.CommandSender
 import java.util.logging.Logger
 
 val GCOMP = GsonComponentSerializer.gson()
@@ -34,7 +34,7 @@ fun String.toComponent(): Component =
     .componentColors()
     .let(MINI::deserialize)
 
-private fun CommandSender.sendFormatted(message: String?, vararg replace: Any?) {
+private fun Audience.sendFormatted(message: String?, vararg replace: Any?) {
     message
         ?.formatArgs(*replace)
         ?.applyColors(true)
@@ -42,17 +42,17 @@ private fun CommandSender.sendFormatted(message: String?, vararg replace: Any?) 
         ?.let(MINI::deserialize)
         ?.let(::sendMessage)
 }
-fun CommandSender.send(message: String, vararg replace: Any?) { sendFormatted(message, *replace) }
-fun CommandSender.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }
-fun CommandSender.info(message: String, vararg replace: Any?) { send(INFO_COLOR + message, *replace) }
-fun CommandSender.warn(message: String, vararg replace: Any?) { send(WARN_COLOR + message, *replace) }
-fun CommandSender.fail(message: String, vararg replace: Any?) { send(FAIL_COLOR + message, *replace) }
+fun Audience.send(message: String, vararg replace: Any?) { sendFormatted(message, *replace) }
+fun Audience.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }
+fun Audience.info(message: String, vararg replace: Any?) { send(INFO_COLOR + message, *replace) }
+fun Audience.warn(message: String, vararg replace: Any?) { send(WARN_COLOR + message, *replace) }
+fun Audience.fail(message: String, vararg replace: Any?) { send(FAIL_COLOR + message, *replace) }
 
-infix fun CommandSender.send(message: String?) { message?.let { sendFormatted(it) } }
-infix fun CommandSender.pass(message: String?) { message?.let(::pass) }
-infix fun CommandSender.info(message: String?) { message?.let(::info) }
-infix fun CommandSender.warn(message: String?) { message?.let(::warn) }
-infix fun CommandSender.fail(message: String?) { message?.let(::fail) }
+infix fun Audience.send(message: String?) { message?.let { sendFormatted(it) } }
+infix fun Audience.pass(message: String?) { message?.let(::pass) }
+infix fun Audience.info(message: String?) { message?.let(::info) }
+infix fun Audience.warn(message: String?) { message?.let(::warn) }
+infix fun Audience.fail(message: String?) { message?.let(::fail) }
 
 fun Logger.send(message: String, vararg replace: Any?) { message.formatArgs(*replace).toComponent().let(PLAIN::serialize).let(::info) }
 fun Logger.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }

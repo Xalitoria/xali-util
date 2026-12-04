@@ -1,3 +1,4 @@
+import mc.xalitoria.gradle.sibling
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // How a plugin opens its database: one HikariCP pool, the Exposed connection on it and the schema, the same way for every plugin.
@@ -8,11 +9,10 @@ plugins {
 }
 
 group = "com.xalitoria"
-version = "0.1.0"
+version = "0.2.1"
 
 dependencies {
-    // Named for the parent, which is `:util` in the workspace and the root of this repository on its own.
-    api(dependencies.project(parent!!.path))
+    api(sibling("common"))
     api(libs.exposed.core)
     api(libs.exposed.jdbc)
     api(libs.exposed.migration.jdbc)
