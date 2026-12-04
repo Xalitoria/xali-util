@@ -37,7 +37,8 @@ fun String.toComponent(): Component =
 private fun Audience.sendFormatted(message: String?, vararg replace: Any?) {
     message
         ?.formatArgs(*replace)
-        ?.applyColors(true)
+        // Not minified: that takes redundant codes out, and what was on both sides of one would join into a tag that was never checked.
+        ?.applyColors()
         ?.componentColors()
         ?.let(MINI::deserialize)
         ?.let(::sendMessage)

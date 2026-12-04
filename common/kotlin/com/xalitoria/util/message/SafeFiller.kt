@@ -1,5 +1,6 @@
 package com.xalitoria.util.message
 
+import java.time.Instant
 import java.util.Locale
 
 /**
@@ -53,7 +54,8 @@ class SafeFiller(val locale: Locale, words: TimeWords = TimeWords()) {
     private fun safe(values: Array<out Pair<String, Any?>>, rawKeys: Set<String> = emptySet()): Array<Pair<String, Any?>> =
         Array(values.size) { index ->
             val [name, value] = values[index]
-            name to (if (value is String && name !in rawKeys) value.verbatim() else value)
+            // Anything that is not a number or a time is written with its toString(), which is text like any other.
+            name to (if (value == null || value is Number || value is Instant || name in rawKeys) value else value.toString().verbatim())
         }
 
     private companion object {

@@ -1,5 +1,6 @@
 package com.xalitoria.util.bukkit.placeholder
 
+import com.xalitoria.util.message.escapeTagOpenings
 import com.xalitoria.util.bukkit.SenderPlayer
 import com.xalitoria.util.bukkit.TargetPlayer
 import com.xalitoria.util.bukkit.isVisibleTo
@@ -243,12 +244,16 @@ private fun online(player: Player, key: String, raw: String): String? {
 
 private fun maxHealth(player: Player): Double = player.getAttribute(MAX_HEALTH)?.value ?: player.health
 
-/** The display name of [item], with its colors; empty for no item, air, and an item that has no name of its own. */
+/**
+ * The display name of [item], with its colors; empty for no item, air, and an item that has no name of its own. Anyone can name an item on
+ * an anvil, so every `<` is escaped: the name cannot be a MiniMessage tag, whatever is done with the codes in it.
+ */
 private fun name(item: ItemStack?): String {
     if (item == null || item.type.isAir) return ""
     val meta = item.itemMeta ?: return ""
-    return if (meta.hasDisplayName()) meta.displayName()?.let(LEGACY::serialize).orEmpty() else ""
+    return if (meta.hasDisplayName()) meta.displayName()?.let(LEGACY::serialize)?.escapeTagOpenings().orEmpty() else ""
 }
+
 
 /** How worn [item] is, in uses spent; 0 for no item, air, and what does not wear. */
 private fun damage(item: ItemStack?): Int = if (item == null || item.type.isAir) 0 else (item.itemMeta as? Damageable)?.damage ?: 0

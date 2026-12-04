@@ -156,8 +156,12 @@ a `Placeholderable`, with a prefix for the names. `TimeWords` is what a language
 `days`... and the `separator`); XaliPlaytime, XaliRefer and XaliRedeem use it as their `words`, and XaliVote fills its messages with
 `LocalizedPlaceholders`.
 
-`SafeFiller` is what a plugin fills a message with: a `LocalizedPlaceholders` that makes every text value `verbatim()`, so a player's name
-or reason cannot bring a click action with it. `fillExcept` leaves out the names of values that are formatted text the admin wrote. A paged
+`SafeFiller` is what a plugin fills a message with: a `LocalizedPlaceholders` that makes every value but a number or a time `verbatim()`,
+so a player's name or reason cannot bring a click action with it. `verbatim()` takes color codes and gradients out until none are left
+(`&&aa` is a code inside a code) and escapes every `<` that could open a tag, also one that is not closed in the value, since a `->` of the
+template or the next value would close it. `a < b` and `<3` are left alone. Its result is for MiniMessage. For text that keeps some
+formatting, such as chat cut to what its writer may use, `escapeUnclosedTags()` leaves whole tags and escapes the open ones; strip such
+text again for as long as stripping changes it. `fillExcept` leaves out the names of values that are formatted text the admin wrote. A paged
 view takes a `PageMeta`, made from a `Pager` or from the count a database returned, through `fillPage`:
 
 ```kotlin
@@ -177,6 +181,9 @@ filler.fillPage(messages.header, page, "xaliexample top", "player" to name)
 `PlayerPlaceholder.set(player, text)` does it through the replaceable `parser`. The names are those of PlaceholderAPI's Player
 expansion (`%player_<name>%`), so a text moves between the two. A value is only worked out when the text uses it, a name that is not
 known is left as written, and a value that is not there is empty. Booleans are `true` or `false`. Call it on the player's thread.
+
+The names of items (`item_in_hand_name`, `armor_<slot>_name`) keep their colors and have their `<` escaped: anyone can name an item on an
+anvil.
 
 | Group | Names |
 |---|---|
