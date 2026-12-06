@@ -1,5 +1,6 @@
 package com.xalitoria.util.color
 
+/** Legacy Minecraft 16-color palette (plus [RESET]) mapped to their code characters, hex values, and ANSI codes. */
 @Suppress("unused")
 enum class CodedColor(
     val code: Char,
@@ -38,13 +39,55 @@ enum class CodedColor(
     override fun toString(): String = "${COLOR_DELIM}$code"
 
     companion object {
-        operator fun get(code: Char): CodedColor? = entries.find { it.code.equals(code, true) }
+        private val byCode = arrayOfNulls<CodedColor>(128).apply {
+            for (entry in entries) {
+                val lower = entry.code.lowercaseChar().code
+                val upper = entry.code.uppercaseChar().code
+                if (lower < size && this[lower] == null) this[lower] = entry
+                if (upper < size && this[upper] == null) this[upper] = entry
+            }
+        }
+
+        private val canonical = arrayOf(
+            BLACK, DARK_BLUE, DARK_GREEN, DARK_AQUA,
+            DARK_RED, DARK_PURPLE, GOLD, GRAY,
+            DARK_GRAY, BLUE, GREEN, AQUA,
+            RED, LIGHT_PURPLE, YELLOW, WHITE,
+        )
+
+        /** Looks up a legacy color by its single-character [code] (case-insensitive). */
+        operator fun get(code: Char): CodedColor? {
+            val idx = code.code
+            return if (idx < byCode.size) byCode[idx] else null
+        }
+
+        /** Looks up a legacy color by code character, enum name, hex string, or named color [query]. */
         operator fun get(query: String): CodedColor? {
-            if (query.length == 1) return get(query.first())
+            if (query.length == 1) return get(query[0])
             val resolvedHex = Color[query]?.hexFg
             return entries.find { it.name.equals(query, true) || (resolvedHex != null && it.hexFg == resolvedHex) }
         }
 
-        fun nearest(color: Color): CodedColor = entries.minBy { color.distance(it.color) }
+        /** Returns the legacy color closest to [color] by squared RGB Euclidean distance. */
+        fun nearest(color: Color): CodedColor {
+            val cr = color.red
+            val cg = color.green
+            val cb = color.blue
+            var best = canonical[0]
+            var bestDist = Int.MAX_VALUE
+            for (entry in canonical) {
+                val hex = entry.hexFg
+                val dr = ((hex ushr 16) and 0xFF) - cr
+                val dg = ((hex ushr 8) and 0xFF) - cg
+                val db = (hex and 0xFF) - cb
+                val dist = dr * dr + dg * dg + db * db
+                if (dist < bestDist) {
+                    bestDist = dist
+                    best = entry
+                    if (dist == 0) break
+                }
+            }
+            return best
+        }
     }
 }

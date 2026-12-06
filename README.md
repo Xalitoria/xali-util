@@ -352,6 +352,7 @@ helpers, so keep names and signatures stable: the plugins see a change only afte
 
 ## See also
 
+- [Public API Wiki](wiki/Public-API.md) — usage examples for messages, database, link, Redis, and schedulers
 - [color](color/README.md) — the color library `util` builds on, in this repository
 - [Gradle plugin](../xali-gradle/README.md) — how `api(...)` libraries are loaded
 - [Root README](../README.md#releasing) — publishing and pins

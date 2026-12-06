@@ -1,6 +1,7 @@
 package com.xalitoria.util.database
 
 import com.xalitoria.util.config.DatabaseSettings
+import com.xalitoria.util.config.DatabaseType
 import com.xalitoria.util.config.databaseType
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -13,17 +14,9 @@ import java.io.File
 import javax.sql.DataSource
 
 /**
- * How a plugin opens its database, the same way for every plugin: a HikariCP pool for what its `database` section says
- * ([openPool]), the Exposed connection on it ([connect]) and its tables ([migrate]).
- *
- * ```kotlin
- * val source = Databases.openPool("XaliEco-DB", plugin.dataFolder, config.database)
- * val database = Databases.connect(source)
- * Databases.migrate(database, AccountTable, BalanceTable)
- * ```
- *
- * The prefix of the table names has to be known before a table object is first used, as they read it once: check it with
- * `DatabaseConfig.checkPrefix` (util) and keep it where the tables can reach it.
+ * Shared database bootstrap for Xali plugins: opens a HikariCP pool ([openPool]), wraps it in Exposed ([connect]), and
+ * runs table migrations ([migrate]). Validate and store the table prefix with `DatabaseConfig.checkPrefix` before any
+ * Exposed table object is first initialized.
  */
 object Databases {
     /**
@@ -45,13 +38,22 @@ object Databases {
             hikari.username = mysql.username
             hikari.password = mysql.password
             hikari.maximumPoolSize = mysql.poolSize.coerceAtLeast(minimumRemotePool)
+            hikari.keepaliveTime = 300_000L
+            hikari.connectionTimeout = 10_000L
+            if (type == DatabaseType.MYSQL) {
+                hikari.addDataSourceProperty("cachePrepStmts", "true")
+                hikari.addDataSourceProperty("prepStmtCacheSize", "250")
+                hikari.addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
+                hikari.addDataSourceProperty("useServerPrepStmts", "true")
+                hikari.addDataSourceProperty("rewriteBatchedStatements", "true")
+            }
         } else {
             val file = dataFolder.resolve(settings.sqlite.filename)
             file.absoluteFile.parentFile.mkdirs()
             hikari.jdbcUrl = "jdbc:sqlite:${file.absolutePath}"
             hikari.driverClassName = "org.sqlite.JDBC"
             hikari.maximumPoolSize = 1
-            hikari.connectionInitSql = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000"
+            hikari.connectionInitSql = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY"
         }
         hikari.poolName = poolName
         return hikari

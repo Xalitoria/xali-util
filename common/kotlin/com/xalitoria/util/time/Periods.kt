@@ -26,6 +26,8 @@ enum class Period(val key: String, val rolling: Boolean = false, val millis: Lon
     ROLLING_YEAR("rolling_year", true, 365 * 24 * HOUR),
     ALL("all");
 
+    private val keyPrefix = "${key}_"
+
     /** What a [Period] and its remainder are, when [Period.split] takes a period off the front of a placeholder. */
     data class Split(val period: Period, val rest: String)
 
@@ -39,8 +41,11 @@ enum class Period(val key: String, val rolling: Boolean = false, val millis: Lon
          */
         fun split(text: String): Split? {
             val lower = text.lowercase(Locale.ROOT)
-            return entries.firstOrNull { lower == it.key || lower.startsWith(it.key + "_") }
-                ?.let { Split(it, lower.removePrefix(it.key).removePrefix("_")) }
+            for (entry in entries) {
+                if (lower == entry.key) return Split(entry, "")
+                if (lower.startsWith(entry.keyPrefix)) return Split(entry, lower.substring(entry.keyPrefix.length))
+            }
+            return null
         }
     }
 }

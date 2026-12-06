@@ -9,6 +9,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import java.util.UUID
 
+/** Serializes [UUID] values in their standard dashed string form. */
 object UuidSerializer : KSerializer<UUID> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("UUID", PrimitiveKind.STRING)
@@ -21,8 +22,10 @@ object UuidSerializer : KSerializer<UUID> {
         UUID.fromString(decoder.decodeString())
 }
 
+/** A [UUID] serialized with [UuidSerializer]. */
 typealias UniqueId = @Serializable(UuidSerializer::class) UUID
 
+/** Parses this string as a [UUID], or returns `null` if it is malformed. */
 fun String.toUuidOrNull(): UUID? = try {
     UUID.fromString(this)
 } catch (_: IllegalArgumentException) {

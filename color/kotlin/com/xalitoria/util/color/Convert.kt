@@ -20,17 +20,12 @@ import com.xalitoria.util.color.resolver.MojangCodeResolver
 import com.xalitoria.util.color.resolver.TemplateColorResolver
 import com.xalitoria.util.color.resolver.TemplateGradientResolver
 
+/** Removes legacy section-sign representations matching [query] from this string. */
 fun String.stripMatching(query: Color): String =
     replace(query.hexMojang(), "")
     .replace(query.hexMinify(), "")
 
-/**
- * ================================
- * STRIP CODES AND COLORS
- * ================================
- */
-
-
+/** Removes named colors, hex codes, and Bukkit color/decoration codes from this string. */
 inline fun String.stripStyling(): String =
     stripNamedColors().stripHexCodes().stripBukkitCodes()
 
@@ -185,10 +180,12 @@ inline fun Array<String>.applyColorCodes() =
     map { it.applyColorCodes() }.toTypedArray()
 
 /** Restores the `<` of `{#name<}` markers that `MiniMessage.serialize` escaped, so gradients survive a round trip. */
-fun String.unescapeGradients(): String = replace(namedColorGradientEscapeRegex, "<")
+fun String.unescapeGradients(): String = if ("\\<" !in this) this else replace(namedColorGradientEscapeRegex, "<")
 
-fun String.expandCmiGradientSeparators(): String =
-    replace(namedColorSeparatorRegex) { match ->
+/** Expands multi-stop CMI gradient separators (`{#color<>}`) into adjacent closing/opening stops while preserving active decorations. */
+fun String.expandCmiGradientSeparators(): String {
+    if ("<>}" !in this) return this
+    return replace(namedColorSeparatorRegex) { match ->
         val hexCode = Color[match.groupValues[1]] ?: return@replace match.value
         val decor = BooleanArray(5)
         val matches = codeDecorRegex.findAll(substring(0, match.range.first)).toList()
@@ -203,6 +200,7 @@ fun String.expandCmiGradientSeparators(): String =
             for (i in decor.indices) if (decor[i]) append(COLOR_DELIM).append('k' + i)
         }
     }
+}
 
 /**
  * @return the [String] with all [NamedColor] gradient codes ("{#color1>}{#color2<>}{#color3<}" etc.) applied
@@ -210,6 +208,7 @@ fun String.expandCmiGradientSeparators(): String =
  */
 inline fun String.applyCmiGradients(): String = TemplateGradientResolver.legacy(this)
 
+/** Converts all supported color syntaxes to legacy `§` codes, optionally running [minifyColors] when [minify] is true. */
 fun String.applyColors(minify: Boolean = false): String =
     AllColorResolver.legacy(this).let { if (minify) it.minifyColors() else it }
 
@@ -298,6 +297,7 @@ inline fun Array<String>.minifyColors(): Array<String> =
     map { it.minifyColors() }.toTypedArray()
 
 
+/** Renders Minecraft color codes, hex colors, decorations, and links in this string as ANSI terminal escape sequences. */
 fun String.codesToAnsi(): String {
     val text = applyColors()
     val matches = text.colorMatches()

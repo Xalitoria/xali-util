@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.xalitoria"
-version = "0.1.1"
+version = "0.1.2"
 
 dependencies {
     testImplementation(kotlin("test"))

@@ -18,9 +18,13 @@ open class Recipient(
     @SerialName("to-target")
     open val toTarget: String? = null,
 ) {
+    /** Formats [toSender] using positional [formatArgs], or returns `null` if silenced. */
     fun formatSender(vararg args: Any?): String? = toSender?.formatArgs(*args)
+
+    /** Formats [toTarget] using positional [formatArgs], or returns `null` if silenced. */
     fun formatTarget(vararg args: Any?): String? = toTarget?.formatArgs(*args)
 
+    /** Sends [toSender] to [sender] and [toTarget] to [target] after applying [format] to each side. */
     fun send(sender: Audience?, target: Audience?, format: String.() -> String = { this }) {
         sender?.send(toSender?.format())
         target?.send(toTarget?.format())

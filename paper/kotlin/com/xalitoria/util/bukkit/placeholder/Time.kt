@@ -3,11 +3,29 @@ package com.xalitoria.util.bukkit.placeholder
 import com.xalitoria.util.message.Placeholderable
 import org.bukkit.entity.Player
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import kotlin.text.RegexOption.IGNORE_CASE
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
+private data class TimeFormatKey(val pattern: String, val zone: ZoneId)
+
+private val timeFormatters = ConcurrentHashMap<TimeFormatKey, DateTimeFormatter>()
+
+private fun cachedTimeFormatter(pattern: String, zone: ZoneId): DateTimeFormatter {
+    val key = TimeFormatKey(pattern, zone)
+    timeFormatters[key]?.let { return it }
+    val created = DateTimeFormatter.ofPattern(pattern, US).withZone(zone)
+    if (timeFormatters.size >= 256) timeFormatters.clear()
+    timeFormatters[key] = created
+    return created
+}
+
+/**
+ * Exposes this millisecond timestamp or duration as `{time_*}` placeholders (`years`, `months`, `weeks`, `days`,
+ * `hours`, `minutes`, `seconds`, `ticks`, `milliseconds`, `duration_<unit>`, or `duration_<DateTimeFormatter pattern>`).
+ */
 val Long.placeholderable get() = object : Placeholderable {
     override val placeholderPrefix: String get() = "time_"
     override fun setPlaceholders(message: String, prefix: String): String =
@@ -30,8 +48,7 @@ val Long.placeholderable get() = object : Placeholderable {
                         "ticks" -> duration.inWholeMilliseconds.div(50).mod(20)
                         "milliseconds" -> duration.inWholeMilliseconds
                         else -> runCatching {
-                            DateTimeFormatter.ofPattern(format, US)
-                                .withZone(/* player.zoneId ?: */ ZoneOffset.systemDefault())
+                            cachedTimeFormatter(format, ZoneOffset.systemDefault())
                                 .format(Instant.ofEpochMilli(this@placeholderable))
                         }.getOrNull()
                     }?.toString()

@@ -10,8 +10,10 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import org.bukkit.util.Vector
 
+/** Returns a detached copy of this [Vector] typed as [XVector]. */
 val Vector.destructured: XVector get() = XVector(x, y, z)
 
+/** Serializes a Bukkit [Vector] as `{ x, y, z }` doubles. */
 object VectorSerializer : KSerializer<Vector> {
     override val descriptor: SerialDescriptor =
         buildClassSerialDescriptor("Vector3d") {
@@ -46,4 +48,5 @@ object VectorSerializer : KSerializer<Vector> {
     }
 }
 
+/** A Bukkit [Vector] serialized with [VectorSerializer]. */
 typealias XVector = @Serializable(with = VectorSerializer::class) Vector

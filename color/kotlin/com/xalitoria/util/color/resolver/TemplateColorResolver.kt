@@ -9,17 +9,26 @@ import com.xalitoria.util.color.namedColorRegex
  * Formats: {#name}, {#RRGGBB}, {#RGB}
  */
 object TemplateColorResolver : ColorResolver() {
-    override fun legacy(text: String): String = text.replace(namedColorRegex) { match ->
-        Color[match.groupValues[1]]?.hexMojang() ?: match.value
+    override fun legacy(text: String): String {
+        if ("{#" !in text) return text
+        return text.replace(namedColorRegex) { match ->
+            Color[match.groupValues[1]]?.hexMojang() ?: match.value
+        }
     }
 
-    override fun component(text: String): String = text.replace(namedColorRegex) { match ->
-        NamedColor[match.groupValues[1]]
-            ?.let { "$CLEAR<color:#${it.color}>" }
-            ?: match.value
+    override fun component(text: String): String {
+        if ("{#" !in text) return text
+        return text.replace(namedColorRegex) { match ->
+            NamedColor[match.groupValues[1]]
+                ?.let { "$CLEAR<color:#${it.color}>" }
+                ?: match.value
+        }
     }
 
-    override fun strip(text: String): String = text.replace(namedColorRegex) { match ->
-        if (Color[match.groupValues[1]] != null) "" else match.value
+    override fun strip(text: String): String {
+        if ("{#" !in text) return text
+        return text.replace(namedColorRegex) { match ->
+            if (Color[match.groupValues[1]] != null) "" else match.value
+        }
     }
 }

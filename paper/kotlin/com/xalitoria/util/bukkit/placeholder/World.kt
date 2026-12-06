@@ -7,6 +7,7 @@ import org.bukkit.NamespacedKey
 import org.bukkit.World
 import kotlin.uuid.toKotlinUuid
 
+/** Exposes this [World] as `{world_*}` placeholders (name, key, counts, weather, time, game rules, and `game_time_*`). */
 val World.placeholderable get() = object : Placeholderable {
     override val placeholderPrefix: String get() = "world_"
     override fun setPlaceholders(message: String, prefix: String): String {
@@ -17,7 +18,7 @@ val World.placeholderable get() = object : Placeholderable {
                     val rule = raw.substring("game_rule_".length)
                     NamespacedKey.fromString(rule)
                         ?.let { RegistryAccess.registryAccess().getRegistry(RegistryKey.GAME_RULE)[it] }
-                        ?.let { getGameRuleValue(it)?.toString() }
+                        ?.let { getGameRuleValue(it).toString() }
                 }
                 else -> when (key) {
                     "name" -> name

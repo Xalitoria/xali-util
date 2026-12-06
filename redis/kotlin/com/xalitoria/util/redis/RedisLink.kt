@@ -36,6 +36,7 @@ class RedisLink(
     private val whenDown: String,
     private val listener: Listener,
 ) : AutoCloseable {
+    /** Lifecycle and message callbacks invoked by [RedisLink] as its pub/sub subscription connects, receives messages, and closes. */
     interface Listener {
         /** The subscription is made and [commands] works. */
         fun connected() {}
@@ -78,8 +79,10 @@ class RedisLink(
     @Volatile
     private var thread: Thread? = null
 
+    /** Whether Redis is currently connected and ready to accept commands. */
     val connected: Boolean get() = commands != null
 
+    /** Starts the background daemon thread managing the Redis subscription and reconnect loop (idempotent). */
     fun start() {
         if (!started.compareAndSet(false, true)) return
         thread = thread(isDaemon = true, name = threadName) { loop() }
@@ -90,27 +93,46 @@ class RedisLink(
         var down = false
         var attempt = 0
         var reached = false
+        val channelArray = uniqueChannels.toTypedArray()
+        @Suppress("DEPRECATION")
+        val commandConfig = DefaultJedisClientConfig.builder()
+            .user(config.username.ifEmpty { null })
+            .password(config.password.ifEmpty { null })
+            .ssl(config.ssl)
+            .connectionTimeoutMillis(5_000)
+            .socketTimeoutMillis(5_000)
+            .build()
+        @Suppress("DEPRECATION")
+        val subConfig = DefaultJedisClientConfig.builder()
+            .user(config.username.ifEmpty { null })
+            .password(config.password.ifEmpty { null })
+            .ssl(config.ssl)
+            .connectionTimeoutMillis(5_000)
+            .socketTimeoutMillis(5_000)
+            .autoNegotiateProtocol(false)
+            .build()
         while (running) {
             attempt++
             log.debug("Connecting to Redis at ${config.address} (attempt $attempt)")
-            val login = DefaultJedisClientConfig.builder()
-                .user(config.username.ifEmpty { null })
-                .password(config.password.ifEmpty { null })
-                .ssl(config.ssl)
-                .connectionTimeoutMillis(5_000)
-            val client = RedisClient.builder().hostAndPort(address).clientConfig(login.socketTimeoutMillis(5_000).build()).build()
+            var client: RedisClient? = null
             try {
                 // Subscribing holds its connection, which waits on the channels for as long as it likes: Jedis lifts the
                 // timeout for that, so the one set here still ends a login that is never answered.
-                Jedis(address, login.socketTimeoutMillis(5_000).autoNegotiateProtocol(false).build()).use { sub ->
+                Jedis(address, subConfig).use { sub ->
                     subscriber = sub
                     val pubsub = object : JedisPubSub() {
                         override fun onSubscribe(channel: String, subscribedChannels: Int) {
                             // Closed while connecting: this one is not wanted any more.
                             if (!running) return unsubscribe()
                             if (subscribedChannels < uniqueChannels.size) return
+                            val built = RedisClient.builder().hostAndPort(address).clientConfig(commandConfig).build()
+                            client = built
+                            if (!running) {
+                                runCatching { built.close() }
+                                return unsubscribe()
+                            }
                             // After subscribing, so that nothing published in between is missed.
-                            commands = client
+                            commands = built
                             wait = 1
                             down = false
                             attempt = 0
@@ -129,12 +151,12 @@ class RedisLink(
                     }
                     if (!running) return
                     subscription = pubsub
-                    sub.subscribe(pubsub, *uniqueChannels.toTypedArray())
+                    sub.subscribe(pubsub, *channelArray)
                 }
             } catch (e: Exception) {
                 if (running) {
                     val why = generateSequence<Throwable>(e) { it.cause }.last().message ?: e.javaClass.simpleName
-                    val rejected = Regex("WRONGPASS|NOAUTH|NOPERM|invalid username-password|AUTH", RegexOption.IGNORE_CASE).containsMatchIn(why)
+                    val rejected = AUTH_ERROR.containsMatchIn(why)
                     if (reached) log.warn("Lost the connection to Redis at ${config.address} ($why); $whenDown. Reconnecting, quietly after that until it is back")
                     else if (down) log.debug("Redis at ${config.address} is still not reachable ($why); trying again in ${wait}s")
                     else if (rejected) log.warn("Redis at ${config.address} turned down the login ($why); check redis.username and redis.password. $whenDown. Trying again in ${wait}s, and quietly after that")
@@ -147,7 +169,7 @@ class RedisLink(
                 commands = null
                 subscription = null
                 subscriber = null
-                runCatching { client.close() }
+                client?.let { runCatching { it.close() } }
                 runCatching { listener.disconnected() }
             }
             if (!running) return
@@ -164,5 +186,9 @@ class RedisLink(
         running = false
         runCatching { subscriber?.close() }
         thread?.interrupt()
+    }
+
+    private companion object {
+        val AUTH_ERROR = Regex("WRONGPASS|NOAUTH|NOPERM|invalid username-password|AUTH", RegexOption.IGNORE_CASE)
     }
 }

@@ -5,7 +5,6 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
-import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -43,52 +42,80 @@ class SignedFrames(
     fun seal(secret: String, body: ByteArray, now: Long = System.currentTimeMillis()): ByteArray {
         require(secret.isNotBlank()) { "There is no secret to sign with" }
         require(body.isNotEmpty()) { "A message body must not be empty" }
-        val inner = ByteArrayOutputStream(HEADER + body.size).also { bytes ->
-            DataOutputStream(bytes).apply {
-                writeByte(VERSION)
-                writeLong(now)
-                write(body)
-            }
-        }.toByteArray()
-        val frame = mac(secret, inner) + inner
-        require(frame.size <= maxFrame) { "A message has at most $maxFrame bytes, and this one has ${frame.size}" }
+        val total = OVERHEAD + body.size
+        require(total <= maxFrame) { "A message has at most $maxFrame bytes, and this one has $total" }
+        val frame = ByteArray(total)
+        writeHeader(frame, now)
+        System.arraycopy(body, 0, frame, OVERHEAD, body.size)
+        signInto(secret, frame, total)
         return frame
     }
 
     /** The body of [frame] if it is signed with [secret] and in date, otherwise null: unsigned, forged, another secret, truncated, too old or new, or another version. */
     fun open(secret: String?, frame: ByteArray, now: Long = System.currentTimeMillis()): ByteArray? {
-        if (secret.isNullOrBlank() || !isFrame(frame)) return null
-        val signature = frame.copyOfRange(0, MAC_BYTES)
-        val inner = frame.copyOfRange(MAC_BYTES, frame.size)
-        if (!MessageDigest.isEqual(signature, mac(secret, inner))) return null
-        return try {
-            DataInputStream(ByteArrayInputStream(inner)).run {
-                if (readUnsignedByte() != VERSION) return null
-                if (kotlin.math.abs(now - readLong()) > maxSkewMillis) return null
-                readAllBytes()
-            }
-        } catch (e: IOException) {
-            null
-        }
+        if (!verify(secret, frame, now)) return null
+        return frame.copyOfRange(OVERHEAD, frame.size)
     }
 
     /** A body written by [writer] to a data stream, signed as [seal] does. */
-    fun sealWith(secret: String, now: Long = System.currentTimeMillis(), writer: DataOutputStream.() -> Unit): ByteArray =
-        seal(secret, ByteArrayOutputStream().also { DataOutputStream(it).writer() }.toByteArray(), now)
+    fun sealWith(secret: String, now: Long = System.currentTimeMillis(), writer: DataOutputStream.() -> Unit): ByteArray {
+        require(secret.isNotBlank()) { "There is no secret to sign with" }
+        val buffer = FrameBuffer(minOf(256, maxFrame))
+        DataOutputStream(buffer).writer()
+        val total = buffer.size()
+        require(total > OVERHEAD) { "A message body must not be empty" }
+        require(total <= maxFrame) { "A message has at most $maxFrame bytes, and this one has $total" }
+        val frame = buffer.toExactArray()
+        writeHeader(frame, now)
+        signInto(secret, frame, total)
+        return frame
+    }
 
     /** What [reader] makes of the body of [frame] with a data stream, or null when [open] gives none, [reader] gives none, or the body ends too soon. */
     fun <T : Any> openWith(secret: String?, frame: ByteArray, now: Long = System.currentTimeMillis(), reader: DataInputStream.() -> T?): T? {
-        val body = open(secret, frame, now) ?: return null
+        if (!verify(secret, frame, now)) return null
         return try {
-            DataInputStream(ByteArrayInputStream(body)).reader()
+            DataInputStream(ByteArrayInputStream(frame, OVERHEAD, frame.size - OVERHEAD)).reader()
         } catch (e: IOException) {
             null
         }
     }
 
-    private fun mac(secret: String, data: ByteArray): ByteArray = Mac.getInstance(ALGORITHM)
-        .apply { init(SecretKeySpec(secret.trim().toByteArray(), ALGORITHM)) }
-        .doFinal(data)
+    private fun verify(secret: String?, frame: ByteArray, now: Long): Boolean {
+        if (secret.isNullOrBlank() || !isFrame(frame)) return false
+        val state = macFor(secret)
+        state.mac.update(frame, MAC_BYTES, frame.size - MAC_BYTES)
+        state.mac.doFinal(state.digest, 0)
+        var diff = 0
+        for (i in 0 until MAC_BYTES) {
+            diff = diff or (frame[i].toInt() xor state.digest[i].toInt())
+        }
+        if (diff != 0) return false
+        if ((frame[MAC_BYTES].toInt() and 0xFF) != VERSION) return false
+        val timestamp = readLong(frame, MAC_BYTES + 1)
+        val skew = now - timestamp
+        return skew != Long.MIN_VALUE && kotlin.math.abs(skew) <= maxSkewMillis
+    }
+
+    private fun signInto(secret: String, frame: ByteArray, length: Int) {
+        val state = macFor(secret)
+        state.mac.update(frame, MAC_BYTES, length - MAC_BYTES)
+        state.mac.doFinal(frame, 0)
+    }
+
+    private class FrameBuffer(initialCapacity: Int) : ByteArrayOutputStream(maxOf(initialCapacity, OVERHEAD + 16)) {
+        init {
+            count = OVERHEAD
+        }
+
+        fun toExactArray(): ByteArray = if (buf.size == count) buf else buf.copyOf(count)
+    }
+
+    private class MacState {
+        val mac: Mac = Mac.getInstance(ALGORITHM)
+        val digest = ByteArray(MAC_BYTES)
+        var lastSecret: String? = null
+    }
 
     companion object {
         const val DEFAULT_MAX_FRAME = 1024
@@ -101,5 +128,38 @@ class SignedFrames(
         private const val HEADER = 1 + 8
         private const val OVERHEAD = MAC_BYTES + HEADER
         private const val ALGORITHM = "HmacSHA256"
+
+        private val macState = ThreadLocal.withInitial { MacState() }
+
+        private fun macFor(secret: String): MacState {
+            val state = macState.get()
+            if (state.lastSecret != secret) {
+                state.mac.init(SecretKeySpec(secret.trim().toByteArray(Charsets.UTF_8), ALGORITHM))
+                state.lastSecret = secret
+            }
+            return state
+        }
+
+        private fun writeHeader(frame: ByteArray, now: Long) {
+            frame[MAC_BYTES] = VERSION.toByte()
+            frame[MAC_BYTES + 1] = (now ushr 56).toByte()
+            frame[MAC_BYTES + 2] = (now ushr 48).toByte()
+            frame[MAC_BYTES + 3] = (now ushr 40).toByte()
+            frame[MAC_BYTES + 4] = (now ushr 32).toByte()
+            frame[MAC_BYTES + 5] = (now ushr 24).toByte()
+            frame[MAC_BYTES + 6] = (now ushr 16).toByte()
+            frame[MAC_BYTES + 7] = (now ushr 8).toByte()
+            frame[MAC_BYTES + 8] = now.toByte()
+        }
+
+        private fun readLong(frame: ByteArray, offset: Int): Long =
+            ((frame[offset].toLong() and 0xFFL) shl 56) or
+                ((frame[offset + 1].toLong() and 0xFFL) shl 48) or
+                ((frame[offset + 2].toLong() and 0xFFL) shl 40) or
+                ((frame[offset + 3].toLong() and 0xFFL) shl 32) or
+                ((frame[offset + 4].toLong() and 0xFFL) shl 24) or
+                ((frame[offset + 5].toLong() and 0xFFL) shl 16) or
+                ((frame[offset + 6].toLong() and 0xFFL) shl 8) or
+                (frame[offset + 7].toLong() and 0xFFL)
     }
 }

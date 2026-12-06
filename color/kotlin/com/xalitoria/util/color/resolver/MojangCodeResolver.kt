@@ -13,12 +13,27 @@ import com.xalitoria.util.color.mojangColorRegex
  * codes become `<color:#RRGGBB>` and every other `§` becomes `&`, left for the resolvers that read `&` codes.
  */
 object MojangCodeResolver : ColorResolver() {
-    override fun component(text: String): String = text
-        .replace(mojangColorRegex) { match ->
-            if (match.value.length < 14) match.value
-            else match.value.drop(3).replace(SECTION.toString(), "").let { "$CLEAR<color:#$it>" }
+    override fun component(text: String): String {
+        if (SECTION !in text) return text
+        val converted = if (!text.contains("${SECTION}x", ignoreCase = true)) {
+            text
+        } else {
+            text.replace(mojangColorRegex) { match ->
+                val v = match.value
+                if (v.length < 14) v
+                else StringBuilder(CLEAR.length + 15)
+                    .append(CLEAR).append("<color:#")
+                    .append(v[3]).append(v[5]).append(v[7])
+                    .append(v[9]).append(v[11]).append(v[13])
+                    .append('>')
+                    .toString()
+            }
         }
-        .replace(SECTION, COLOR_DELIM)
+        return converted.replace(SECTION, COLOR_DELIM)
+    }
 
-    override fun strip(text: String): String = text.replace(mojangCodeRegex, "")
+    override fun strip(text: String): String {
+        if (SECTION !in text) return text
+        return text.replace(mojangCodeRegex, "")
+    }
 }

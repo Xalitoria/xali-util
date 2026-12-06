@@ -6,15 +6,12 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Named, localized values for a message: `{player}`, `{amount|number}`, `{time|duration}`, `{count|plural:hour,hours}`. A message
  * is a template in the language file, and what fills it is up to the language: the [locale] writes numbers and dates, [words]
  * the lengths of time, and the template itself says where a plural or a format goes, so a translation can reorder all of it.
- *
- * ```kotlin
- * val text = LocalizedPlaceholders(locale, words).with("player", name).with("time", seconds).fill("{player} played {time|duration}")
- * ```
  *
  * A value is set with [with] (this object is not changed; a new one is returned). A name that has no value is left as written,
  * so `{0}` and the positional [formatArgs] still work in the same message. It is a [Placeholderable] too, so it can stand where
@@ -44,12 +41,23 @@ class LocalizedPlaceholders private constructor(
     fun with(vararg pairs: Pair<String, Any?>): LocalizedPlaceholders = LocalizedPlaceholders(locale, words, values + pairs)
 
     /** [template] with every placeholder it has a value for filled in. */
-    fun fill(template: String, prefix: String = ""): String = PATTERN.replace(template) { match ->
-        val name = match.groupValues[1]
-        if (!name.startsWith(prefix)) return@replace match.value
-        val key = name.removePrefix(prefix)
-        if (key !in values) return@replace match.value
-        format(values[key], match.groupValues[2], match.groups[3]?.value) ?: match.value
+    fun fill(template: String, prefix: String = ""): String {
+        if (values.isEmpty() || '{' !in template) return template
+        return fillResolved(template, prefix) { key ->
+            if (key in values) values[key] else MISSING
+        }
+    }
+
+    internal inline fun fillResolved(template: String, prefix: String = "", crossinline resolve: (String) -> Any?): String {
+        if ('{' !in template) return template
+        return PATTERN.replace(template) { match ->
+            val name = match.groupValues[1]
+            if (prefix.isNotEmpty() && !name.startsWith(prefix)) return@replace match.value
+            val key = if (prefix.isEmpty()) name else name.substring(prefix.length)
+            val resolved = resolve(key)
+            if (resolved === MISSING) return@replace match.value
+            format(resolved, match.groupValues[2], match.groups[3]?.value) ?: match.value
+        }
     }
 
     override fun setPlaceholders(message: String, prefix: String): String = fill(message, prefix)
@@ -68,9 +76,8 @@ class LocalizedPlaceholders private constructor(
     private fun number(value: Any?, argument: String?): String {
         val n = value as? Number ?: return value.toString()
         val whole = n is Long || n is Int || n is Short || n is Byte
-        return NumberFormat.getNumberInstance(locale).also {
-            it.maximumFractionDigits = argument?.toIntOrNull()?.coerceIn(0, MAX_DECIMALS) ?: if (whole) 0 else 2
-        }.format(n)
+        val decimals = argument?.toIntOrNull()?.coerceIn(0, MAX_DECIMALS) ?: if (whole) 0 else 2
+        return cachedNumberFormat(locale, decimals).format(n)
     }
 
     private fun seconds(value: Any?, unit: String?): Long {
@@ -79,10 +86,16 @@ class LocalizedPlaceholders private constructor(
     }
 
     private fun plural(value: Any?, argument: String?): String {
-        val forms = argument?.split(',')?.map { it.trim() }.orEmpty()
-        if (forms.size < 2) return value.toString()
+        if (argument == null) return value.toString()
+        val comma = argument.indexOf(',')
+        if (comma < 0) return value.toString()
         val n = (value as? Number)?.toDouble() ?: return value.toString()
-        return if (n == 1.0) forms[0] else forms[1]
+        return if (n == 1.0) {
+            argument.substring(0, comma).trim()
+        } else {
+            val next = argument.indexOf(',', comma + 1)
+            (if (next < 0) argument.substring(comma + 1) else argument.substring(comma + 1, next)).trim()
+        }
     }
 
     private fun date(value: Any?, argument: String?): String {
@@ -92,7 +105,7 @@ class LocalizedPlaceholders private constructor(
             else -> return value.toString()
         }
         return try {
-            DateTimeFormatter.ofPattern(argument ?: "yyyy-MM-dd", locale).withZone(ZoneOffset.UTC).format(instant)
+            cachedDateFormatter(locale, argument ?: DEFAULT_DATE_PATTERN).format(instant)
         } catch (e: IllegalArgumentException) {
             value.toString()
         } catch (e: DateTimeException) {
@@ -101,11 +114,44 @@ class LocalizedPlaceholders private constructor(
         }
     }
 
-    private companion object {
+    private data class NumberKey(val locale: Locale, val decimals: Int)
+    private data class DateKey(val locale: Locale, val pattern: String)
+
+    internal companion object {
         const val MAX_DECIMALS = 8
+        const val DEFAULT_DATE_PATTERN = "yyyy-MM-dd"
+        val MISSING = Any()
 
         /** `{name}`, `{name|format}` or `{name|format:argument}`. */
         val PATTERN = Regex("""\{([A-Za-z0-9_.]+)(?:\|([a-z]+)(?::([^}]*))?)?\}""")
+
+        private val numberFormats = ThreadLocal.withInitial { HashMap<NumberKey, NumberFormat>(8) }
+        private val defaultDateFormatters = ConcurrentHashMap<Locale, DateTimeFormatter>()
+        private val customDateFormatters = ConcurrentHashMap<DateKey, DateTimeFormatter>()
+
+        private fun cachedNumberFormat(locale: Locale, decimals: Int): NumberFormat {
+            val map = numberFormats.get()
+            val key = NumberKey(locale, decimals)
+            map[key]?.let { return it }
+            val created = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = decimals }
+            if (map.size >= 64) map.clear()
+            map[key] = created
+            return created
+        }
+
+        private fun cachedDateFormatter(locale: Locale, pattern: String): DateTimeFormatter {
+            if (pattern == DEFAULT_DATE_PATTERN) {
+                return defaultDateFormatters.computeIfAbsent(locale) {
+                    DateTimeFormatter.ofPattern(DEFAULT_DATE_PATTERN, it).withZone(ZoneOffset.UTC)
+                }
+            }
+            val key = DateKey(locale, pattern)
+            customDateFormatters[key]?.let { return it }
+            val created = DateTimeFormatter.ofPattern(pattern, locale).withZone(ZoneOffset.UTC)
+            if (customDateFormatters.size >= 256) customDateFormatters.clear()
+            customDateFormatters[key] = created
+            return created
+        }
     }
 }
 

@@ -12,6 +12,7 @@ import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.Bukkit
+import org.bukkit.Location
 import org.bukkit.NamespacedKey
 import org.bukkit.OfflinePlayer
 import org.bukkit.World
@@ -24,17 +25,28 @@ import org.bukkit.potion.PotionEffectType
 import java.util.Locale
 import kotlin.uuid.toKotlinUuid
 
+/**
+ * Hook point for expanding player and relational player placeholders.
+ *
+ * Defaults to [Player.placeholderable]; hooks such as PlaceholderAPI can replace [parser] and [relParser].
+ */
 object PlayerPlaceholder {
+    /** Single-player placeholder expansion callback. */
     @Volatile var parser: (Player?, String) -> String = { player, text ->
-        (player?.placeholderable?.setPlaceholders(text) ?: text)
-    }
-    @Volatile var relParser: (SenderPlayer?, TargetPlayer?, String) -> String = { sender, target, text ->
-        text
-            .let { sender?.placeholderable?.setPlaceholders(it, "sender_") ?: it }
-            .let { target?.placeholderable?.setPlaceholders(it, "target_") ?: it }
+        if (player == null) text else applyOnlinePlaceholders(player, text, "player_")
     }
 
+    /** Relational sender/target placeholder expansion callback. */
+    @Volatile var relParser: (SenderPlayer?, TargetPlayer?, String) -> String = { sender, target, text ->
+        text
+            .let { if (sender != null) applyOnlinePlaceholders(sender, it, "sender_") else it }
+            .let { if (target != null) applyOnlinePlaceholders(target, it, "target_") else it }
+    }
+
+    /** Expands placeholders in [text] for [player] via [parser]. */
     fun set(player: Player?, text: String): String = parser(player, text)
+
+    /** Expands relational placeholders in [text] for [sender] and [target] via [relParser]. */
     fun setRelational(sender: SenderPlayer?, target: TargetPlayer?, text: String): String = relParser(sender, target, text)
 }
 
@@ -51,8 +63,18 @@ val OfflinePlayer.placeholderable: Placeholderable get() {
     val player = this
     return object : Placeholderable {
         override val placeholderPrefix: String get() = "player_"
-        override fun setPlaceholders(message: String, prefix: String): String =
-            PlayerValues.fill(message, prefix) { key, _ -> offline(player, key) }
+        override fun setPlaceholders(message: String, prefix: String): String {
+            var respawnFetched = false
+            var respawn: Location? = null
+            fun getRespawn(): Location? {
+                if (!respawnFetched) {
+                    respawnFetched = true
+                    respawn = player.respawnLocation
+                }
+                return respawn
+            }
+            return PlayerValues.fill(message, prefix) { key, _ -> offline(player, key, ::getRespawn) }
+        }
     }
 }
 
@@ -89,12 +111,32 @@ val Player.placeholderable: Placeholderable get() {
     return object : Placeholderable {
         override val placeholderPrefix: String get() = "player_"
         override fun setPlaceholders(message: String, prefix: String): String =
-            PlayerValues.fill(message, prefix) { key, raw -> online(player, key, raw) ?: offline(player, key) }
-                .let { if (it.contains("{${prefix}location_")) player.location.xData.setPlaceholders(it, prefix + "location_") else it }
+            applyOnlinePlaceholders(player, message, prefix)
     }
 }
 
-private fun offline(player: OfflinePlayer, key: String): String? = when (key) {
+private fun applyOnlinePlaceholders(player: Player, message: String, prefix: String): String {
+    if ('{' !in message) return message
+    var cachedLoc: Location? = null
+    var cachedCompass: Location? = null
+    var respawnFetched = false
+    var cachedRespawn: Location? = null
+    fun getLoc(): Location = cachedLoc ?: player.location.also { cachedLoc = it }
+    fun getCompass(): Location = cachedCompass ?: player.compassTarget.also { cachedCompass = it }
+    fun getRespawn(): Location? {
+        if (!respawnFetched) {
+            respawnFetched = true
+            cachedRespawn = player.respawnLocation
+        }
+        return cachedRespawn
+    }
+    val out = PlayerValues.fill(message, prefix) { key, raw ->
+        online(player, key, raw, ::getLoc, ::getCompass) ?: offline(player, key, ::getRespawn)
+    }
+    return if (out.contains("{${prefix}location_")) getLoc().xData.setPlaceholders(out, prefix + "location_") else out
+}
+
+private inline fun offline(player: OfflinePlayer, key: String, respawn: () -> Location?): String? = when (key) {
     "name" -> player.name.orEmpty()
     "uuid" -> player.uniqueId.toKotlinUuid().toHexString()
     "unique_id" -> player.uniqueId.toKotlinUuid().toHexString()
@@ -108,14 +150,14 @@ private fun offline(player: OfflinePlayer, key: String): String? = when (key) {
     "first_played_formatted", "first_join_date" -> PlayerValues.date(player.firstPlayed)
     "last_played", "last_join" -> player.lastSeen.toString()
     "last_played_formatted", "last_join_date" -> PlayerValues.date(player.lastSeen)
-    "bed_x" -> player.respawnLocation?.x?.toString().orEmpty()
-    "bed_y" -> player.respawnLocation?.y?.toString().orEmpty()
-    "bed_z" -> player.respawnLocation?.z?.toString().orEmpty()
-    "bed_world" -> player.respawnLocation?.world?.name.orEmpty()
+    "bed_x" -> respawn()?.x?.toString().orEmpty()
+    "bed_y" -> respawn()?.y?.toString().orEmpty()
+    "bed_z" -> respawn()?.z?.toString().orEmpty()
+    "bed_world" -> respawn()?.world?.name.orEmpty()
     else -> null
 }
 
-private fun online(player: Player, key: String, raw: String): String? {
+private inline fun online(player: Player, key: String, raw: String, loc: () -> Location, compass: () -> Location): String? {
     // The ones that carry a name of their own come first; the name is read as it was written.
     when {
         key.startsWith("has_permission_") -> return player.hasPermission(raw.substring("has_permission_".length)).toString()
@@ -125,7 +167,6 @@ private fun online(player: Player, key: String, raw: String): String? {
         key.startsWith("colored_ping_") -> return Bukkit.getPlayerExact(raw.substring("colored_ping_".length))?.takeIf { it.isVisibleTo(player) }?.let { PlayerValues.coloredPing(it.ping) } ?: "0"
         key.startsWith("ping_") -> return (Bukkit.getPlayerExact(raw.substring("ping_".length))?.takeIf { it.isVisibleTo(player) }?.ping ?: 0).toString()
     }
-    val inventory = player.inventory
     return when (key) {
         "display_name", "displayname" -> LEGACY.serialize(player.displayName()).escapeTagOpenings()
         "display_name_plain" -> PLAIN.serialize(player.displayName()).verbatim()
@@ -148,24 +189,24 @@ private fun online(player: Player, key: String, raw: String): String? {
             World.Environment.NORMAL -> "Overworld"
             else -> ""
         }
-        "x" -> player.location.blockX.toString()
-        "y" -> player.location.blockY.toString()
-        "z" -> player.location.blockZ.toString()
-        "x_long" -> player.location.x.toString()
-        "y_long" -> player.location.y.toString()
-        "z_long" -> player.location.z.toString()
-        "yaw" -> player.location.yaw.toString()
-        "pitch" -> player.location.pitch.toString()
-        "direction" -> PlayerValues.direction(player.location.yaw)
-        "direction_xz" -> PlayerValues.directionXz(player.location.yaw)
-        "biome" -> player.location.block.biome.key().value().uppercase(Locale.ROOT)
-        "biome_capitalized" -> PlayerValues.capitalized(player.location.block.biome.key().value())
-        "light_level" -> player.location.block.lightLevel.toString()
-        "block_underneath" -> player.location.block.getRelative(BlockFace.DOWN).type.name
-        "compass_x" -> player.compassTarget.x.toString()
-        "compass_y" -> player.compassTarget.y.toString()
-        "compass_z" -> player.compassTarget.z.toString()
-        "compass_world" -> player.compassTarget.world?.name.orEmpty()
+        "x" -> loc().blockX.toString()
+        "y" -> loc().blockY.toString()
+        "z" -> loc().blockZ.toString()
+        "x_long" -> loc().x.toString()
+        "y_long" -> loc().y.toString()
+        "z_long" -> loc().z.toString()
+        "yaw" -> loc().yaw.toString()
+        "pitch" -> loc().pitch.toString()
+        "direction" -> PlayerValues.direction(loc().yaw)
+        "direction_xz" -> PlayerValues.directionXz(loc().yaw)
+        "biome" -> loc().block.biome.key().value().uppercase(Locale.ROOT)
+        "biome_capitalized" -> PlayerValues.capitalized(loc().block.biome.key().value())
+        "light_level" -> loc().block.lightLevel.toString()
+        "block_underneath" -> loc().block.getRelative(BlockFace.DOWN).type.name
+        "compass_x" -> compass().x.toString()
+        "compass_y" -> compass().y.toString()
+        "compass_z" -> compass().z.toString()
+        "compass_world" -> compass().world?.name.orEmpty()
 
         "health" -> player.health.toString()
         "health_rounded" -> Math.round(player.health).toString()
@@ -191,7 +232,8 @@ private fun online(player: Player, key: String, raw: String): String? {
         "is_flying" -> player.isFlying.toString()
         "is_sneaking" -> player.isSneaking.toString()
         "is_sprinting" -> player.isSprinting.toString()
-        "is_on_ground" -> player.isOnGround.toString()
+        // Entity.isOnGround is deprecated on Player because the client controls it; keep reporting the Bukkit value.
+        "is_on_ground" -> (@Suppress("DEPRECATION") player.isOnGround).toString()
         "is_sleeping" -> player.isSleeping.toString()
         "is_conversing" -> player.isConversing.toString()
         "is_dead" -> player.isDead.toString()
@@ -203,28 +245,28 @@ private fun online(player: Player, key: String, raw: String): String? {
         "fly_speed" -> player.flySpeed.toString()
         "sleep_ticks" -> player.sleepTicks.toString()
 
-        "item_in_hand" -> inventory.itemInMainHand.type.name
-        "item_in_hand_name" -> name(inventory.itemInMainHand)
-        "item_in_hand_data" -> damage(inventory.itemInMainHand).toString()
-        "item_in_hand_durability" -> durability(inventory.itemInMainHand).toString()
-        "item_in_offhand" -> inventory.itemInOffHand.type.name
-        "item_in_offhand_name" -> name(inventory.itemInOffHand)
-        "item_in_offhand_data" -> damage(inventory.itemInOffHand).toString()
-        "item_in_offhand_durability" -> durability(inventory.itemInOffHand).toString()
-        "armor_helmet_name" -> name(inventory.helmet)
-        "armor_helmet_data" -> damage(inventory.helmet).toString()
-        "armor_helmet_durability" -> durability(inventory.helmet).toString()
-        "armor_chestplate_name" -> name(inventory.chestplate)
-        "armor_chestplate_data" -> damage(inventory.chestplate).toString()
-        "armor_chestplate_durability" -> durability(inventory.chestplate).toString()
-        "armor_leggings_name" -> name(inventory.leggings)
-        "armor_leggings_data" -> damage(inventory.leggings).toString()
-        "armor_leggings_durability" -> durability(inventory.leggings).toString()
-        "armor_boots_name" -> name(inventory.boots)
-        "armor_boots_data" -> damage(inventory.boots).toString()
-        "armor_boots_durability" -> durability(inventory.boots).toString()
-        "has_empty_slot" -> (inventory.firstEmpty() > -1).toString()
-        "empty_slots" -> inventory.storageContents.count { it == null || it.type.isAir }.toString()
+        "item_in_hand" -> player.inventory.itemInMainHand.type.name
+        "item_in_hand_name" -> name(player.inventory.itemInMainHand)
+        "item_in_hand_data" -> damage(player.inventory.itemInMainHand).toString()
+        "item_in_hand_durability" -> durability(player.inventory.itemInMainHand).toString()
+        "item_in_offhand" -> player.inventory.itemInOffHand.type.name
+        "item_in_offhand_name" -> name(player.inventory.itemInOffHand)
+        "item_in_offhand_data" -> damage(player.inventory.itemInOffHand).toString()
+        "item_in_offhand_durability" -> durability(player.inventory.itemInOffHand).toString()
+        "armor_helmet_name" -> name(player.inventory.helmet)
+        "armor_helmet_data" -> damage(player.inventory.helmet).toString()
+        "armor_helmet_durability" -> durability(player.inventory.helmet).toString()
+        "armor_chestplate_name" -> name(player.inventory.chestplate)
+        "armor_chestplate_data" -> damage(player.inventory.chestplate).toString()
+        "armor_chestplate_durability" -> durability(player.inventory.chestplate).toString()
+        "armor_leggings_name" -> name(player.inventory.leggings)
+        "armor_leggings_data" -> damage(player.inventory.leggings).toString()
+        "armor_leggings_durability" -> durability(player.inventory.leggings).toString()
+        "armor_boots_name" -> name(player.inventory.boots)
+        "armor_boots_data" -> damage(player.inventory.boots).toString()
+        "armor_boots_durability" -> durability(player.inventory.boots).toString()
+        "has_empty_slot" -> (player.inventory.firstEmpty() > -1).toString()
+        "empty_slots" -> player.inventory.storageContents.count { it == null || it.type.isAir }.toString()
 
         "time" -> player.playerTime.toString()
         "time_offset" -> player.playerTimeOffset.toString()

@@ -1,6 +1,8 @@
 package com.xalitoria.util.redis
 
 import redis.clients.jedis.RedisClient
+import redis.clients.jedis.exceptions.JedisNoScriptException
+import java.security.MessageDigest
 
 /** A value [key] holds, as of [modified] (milliseconds by Redis's clock). A null [value] is a removal, which is kept so that an old copy elsewhere cannot bring the key back. */
 class Versioned(val key: String, val modified: Long, val value: String?)
@@ -30,12 +32,14 @@ class VersionedHash(
     /** The channel told the key whenever a save is taken. */
     val channel: String,
 ) {
+    private val keys: List<String> = [hash, channel]
+
     /**
      * Saves [value] (null removes [key]), which happened [age] milliseconds ago by the sender's clock. It is taken when
      * that is newer than the copy held (a removal also when just as new).
      */
     fun assign(client: RedisClient, key: String, age: Long, value: String?): Assigned =
-        when (val result = client.eval(ASSIGN, listOf(hash, channel), listOf(key, age.coerceAtLeast(0L).toString(), field(value)))) {
+        when (val result = evalCached(client, ASSIGN, ASSIGN_SHA, listOf(key, age.coerceAtLeast(0L).toString(), field(value)))) {
             is Long -> Assigned.Taken(result)
             else -> Assigned.Newer(text(result)?.let { decode(key, it) })
         }
@@ -46,7 +50,13 @@ class VersionedHash(
      * doesn't replace it. True when it was taken.
      */
     fun restore(client: RedisClient, entry: Versioned): Boolean =
-        client.eval(RESTORE, listOf(hash, channel), listOf(entry.key, entry.modified.toString(), field(entry.value))) == 1L
+        evalCached(client, RESTORE, RESTORE_SHA, listOf(entry.key, entry.modified.toString(), field(entry.value))) == 1L
+
+    private fun evalCached(client: RedisClient, script: String, sha: String, args: List<String>): Any? = try {
+        client.evalsha(sha, keys, args)
+    } catch (_: JedisNoScriptException) {
+        client.eval(script, keys, args)
+    }
 
     /** Everything the hash holds, removals included. A field that is not in the form of [encode] is left out. */
     fun readAll(client: RedisClient): List<Versioned> = client.hgetAll(hash).mapNotNull { (key, value) -> decode(key, value) }
@@ -75,6 +85,7 @@ class VersionedHash(
             if current then held = tonumber(string.match(current, '^(%d+)|')) or 0 end
             if ARGV[3] == '' then
                 if modified < held then return current end
+                if current and modified == held and current == (held .. '|') then return current end
             elseif modified <= held then
                 return current
             end
@@ -89,11 +100,26 @@ class VersionedHash(
             local held = 0
             if current then held = tonumber(string.match(current, '^(%d+)|')) or 0 end
             local modified = tonumber(ARGV[2])
-            if modified <= held then return 0 end
+            if current and modified <= held then return 0 end
             redis.call('HSET', KEYS[1], ARGV[1], ARGV[2] .. '|' .. ARGV[3])
             redis.call('PUBLISH', KEYS[2], ARGV[1])
             return 1
         """
+
+        private val ASSIGN_SHA = sha1(ASSIGN)
+        private val RESTORE_SHA = sha1(RESTORE)
+
+        private fun sha1(script: String): String {
+            val digest = MessageDigest.getInstance("SHA-1").digest(script.toByteArray(Charsets.UTF_8))
+            val hex = "0123456789abcdef"
+            val chars = CharArray(digest.size * 2)
+            for (i in digest.indices) {
+                val b = digest[i].toInt() and 0xFF
+                chars[i * 2] = hex[b ushr 4]
+                chars[i * 2 + 1] = hex[b and 0xF]
+            }
+            return String(chars)
+        }
 
         /** The form of a hash field: `<modified>|<value>`, with nothing after the bar for a removal. */
         fun encode(entry: Versioned): String = "${entry.modified}|${field(entry.value)}"

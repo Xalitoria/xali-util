@@ -29,7 +29,9 @@ import kotlin.coroutines.resumeWithException
 
 /** What a scheduled block receives: the task it runs as, to cancel from the inside of a repeating one. */
 class TaskContext(val task: ScheduledTask) {
+    /** Cancels this scheduled task so it will not run again. */
     fun cancel() { task.cancel() }
+    /** Whether this scheduled task has already been canceled. */
     val isCancelled: Boolean get() = task.isCancelled
 }
 
@@ -39,17 +41,27 @@ private const val MILLIS_PER_TICK = 50L
 
 private fun consumer(block: TaskContext.() -> Unit) = Consumer<ScheduledTask> { TaskContext(it).block() }
 
+private fun repeatingConsumer(block: TaskContext.() -> Unit): Consumer<ScheduledTask> {
+    var context: TaskContext? = null
+    return Consumer { task ->
+        val ctx = context?.takeIf { it.task === task } ?: TaskContext(task).also { context = it }
+        ctx.block()
+    }
+}
+
 // The server's own thread (Paper), the global region (Folia)
 
-/** Runs [block] on the next tick. */
+/** Runs [block] on the next tick on the global region scheduler. */
 fun Plugin.runTask(block: TaskContext.() -> Unit): ScheduledTask =
     server.globalRegionScheduler.run(this, consumer(block))
 
+/** Runs [block] on the global region scheduler after [delay] ticks (clamped to at least 1). */
 fun Plugin.runTaskLater(delay: Long, block: TaskContext.() -> Unit): ScheduledTask =
     server.globalRegionScheduler.runDelayed(this, consumer(block), ticks(delay))
 
+/** Runs [block] repeatedly on the global region scheduler after [delay] ticks every [period] ticks. */
 fun Plugin.runTaskTimer(delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
-    server.globalRegionScheduler.runAtFixedRate(this, consumer(block), ticks(delay), ticks(period))
+    server.globalRegionScheduler.runAtFixedRate(this, repeatingConsumer(block), ticks(delay), ticks(period))
 
 // Off the server's threads
 
@@ -57,14 +69,16 @@ fun Plugin.runTaskTimer(delay: Long, period: Long, block: TaskContext.() -> Unit
 fun Plugin.runTaskAsynchronously(block: TaskContext.() -> Unit): ScheduledTask =
     server.asyncScheduler.runNow(this, consumer(block))
 
+/** Runs [block] asynchronously after [delay] ticks (`<= 0` runs immediately). */
 fun Plugin.runTaskLaterAsynchronously(delay: Long, block: TaskContext.() -> Unit): ScheduledTask =
     if (delay <= 0) runTaskAsynchronously(block)
     else server.asyncScheduler.runDelayed(this, consumer(block), millis(delay), TimeUnit.MILLISECONDS)
 
+/** Runs [block] asynchronously after [delay] ticks and repeats every [period] ticks. */
 fun Plugin.runTaskTimerAsynchronously(delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
     server.asyncScheduler.runAtFixedRate(
         this,
-        consumer(block),
+        repeatingConsumer(block),
         millis(delay).coerceAtLeast(1),
         millis(ticks(period)),
         TimeUnit.MILLISECONDS,
@@ -79,11 +93,13 @@ fun Plugin.runTaskTimerAsynchronously(delay: Long, period: Long, block: TaskCont
 fun Entity.runTask(plugin: Plugin, block: TaskContext.() -> Unit): ScheduledTask? =
     scheduler.run(plugin, consumer(block), null)
 
+/** Runs [block] on this entity's owning thread after [delay] ticks, or returns null if the entity is retired. */
 fun Entity.runTaskLater(plugin: Plugin, delay: Long, block: TaskContext.() -> Unit): ScheduledTask? =
     scheduler.runDelayed(plugin, consumer(block), null, ticks(delay))
 
+/** Runs [block] repeatedly on this entity's owning thread after [delay] ticks every [period] ticks. */
 fun Entity.runTaskTimer(plugin: Plugin, delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask? =
-    scheduler.runAtFixedRate(plugin, consumer(block), null, ticks(delay), ticks(period))
+    scheduler.runAtFixedRate(plugin, repeatingConsumer(block), null, ticks(delay), ticks(period))
 
 // The thread that owns a place in the world (its region on Folia)
 
@@ -91,11 +107,13 @@ fun Entity.runTaskTimer(plugin: Plugin, delay: Long, period: Long, block: TaskCo
 fun Location.runTask(plugin: Plugin, block: TaskContext.() -> Unit): ScheduledTask =
     plugin.server.regionScheduler.run(plugin, this, consumer(block))
 
+/** Runs [block] on this location's owning region thread after [delay] ticks. */
 fun Location.runTaskLater(plugin: Plugin, delay: Long, block: TaskContext.() -> Unit): ScheduledTask =
     plugin.server.regionScheduler.runDelayed(plugin, this, consumer(block), ticks(delay))
 
+/** Runs [block] repeatedly on this location's owning region thread after [delay] ticks every [period] ticks. */
 fun Location.runTaskTimer(plugin: Plugin, delay: Long, period: Long, block: TaskContext.() -> Unit): ScheduledTask =
-    plugin.server.regionScheduler.runAtFixedRate(plugin, this, consumer(block), ticks(delay), ticks(period))
+    plugin.server.regionScheduler.runAtFixedRate(plugin, this, repeatingConsumer(block), ticks(delay), ticks(period))
 
 // Who the code is for
 

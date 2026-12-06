@@ -1622,9 +1622,52 @@ enum class NamedColor(override val hexFg: Int): AnsiColor  {
             }
         }
 
-        operator fun get(query: String): NamedColor? =
-            byKey[query.replace("_", "").lowercase()]
+        /** Looks up a named color by [query], ignoring case and underscores. */
+        operator fun get(query: String): NamedColor? {
+            var needsNorm = false
+            var nonAscii = false
+            for (i in 0 until query.length) {
+                val c = query[i]
+                if (c.code >= 128) {
+                    nonAscii = true
+                    break
+                }
+                if (c == '_' || c in 'A'..'Z') needsNorm = true
+            }
+            val key = when {
+                nonAscii -> query.replace("_", "").lowercase()
+                !needsNorm -> query
+                else -> buildString(query.length) {
+                    for (i in 0 until query.length) {
+                        val c = query[i]
+                        if (c == '_') continue
+                        append(if (c in 'A'..'Z') (c.code + 32).toChar() else c)
+                    }
+                }
+            }
+            return byKey[key]
+        }
 
-        fun nearest(color: Color): NamedColor = entries.minBy { color.distance(it.color) }
+        /** Returns the named color closest to [color] by squared RGB Euclidean distance. */
+        fun nearest(color: Color): NamedColor {
+            val cr = color.red
+            val cg = color.green
+            val cb = color.blue
+            var best = entries[0]
+            var bestDist = Int.MAX_VALUE
+            for (entry in entries) {
+                val hex = entry.hexFg
+                val dr = ((hex ushr 16) and 0xFF) - cr
+                val dg = ((hex ushr 8) and 0xFF) - cg
+                val db = (hex and 0xFF) - cb
+                val dist = dr * dr + dg * dg + db * db
+                if (dist < bestDist) {
+                    bestDist = dist
+                    best = entry
+                    if (dist == 0) break
+                }
+            }
+            return best
+        }
     }
 }

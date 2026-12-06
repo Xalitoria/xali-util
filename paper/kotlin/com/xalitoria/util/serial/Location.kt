@@ -18,12 +18,15 @@ import java.math.RoundingMode
 import java.text.DecimalFormat
 import kotlin.math.*
 
+/** Converts this Bukkit [Location] into a serializable [LocationData]. */
 val Location.xData: LocationData get() = LocationData(
     [x, y, z, direction.x, direction.y, direction.z],
 ).apply { world = this@xData.world }
 
+/** Returns the position component of this [Location] as a serializable [XVector]. */
 val Location.position: XVector get() = XVector(x, y, z)
 
+/** Serializes a Bukkit [Location] as world UUID/name plus position and direction vectors. */
 @OptIn(ExperimentalSerializationApi::class)
 object LocationSerializer : KSerializer<Location> {
     override val descriptor: SerialDescriptor =
@@ -68,8 +71,13 @@ object LocationSerializer : KSerializer<Location> {
     }
 }
 
+/** A Bukkit [Location] serialized with [LocationSerializer]. */
 typealias XLocation = @Serializable(with = LocationSerializer::class) Location
 
+/**
+ * Serializable position, direction vector, and world reference backing saved locations and `{pos_*}`/`{rot_*}`
+ * placeholders.
+ */
 @Serializable
 data class LocationData(
     val coordinates: DoubleArray = DoubleArray(6),
@@ -77,42 +85,52 @@ data class LocationData(
     var worldId: UniqueId? = null,
 ) : Placeholderable {
 
+    /** Cached world name, updated whenever [world] resolves or is assigned. */
     @SerialName("world-name")
     var worldName: String? = null
         private set
 
+    /** X position coordinate. */
     var posX: Double
         get() = coordinates[0]
         set(v) { coordinates[0] = v }
 
+    /** Y position coordinate. */
     var posY: Double
         get() = coordinates[1]
         set(v) { coordinates[1] = v }
 
+    /** Z position coordinate. */
     var posZ: Double
         get() = coordinates[2]
         set(v) { coordinates[2] = v }
 
+    /** X component of the look direction vector. */
     var rotX: Float
         get() = coordinates[3].toFloat()
         set(v) { coordinates[3] = v.toDouble() }
 
+    /** Y component of the look direction vector. */
     var rotY: Float
         get() = coordinates[4].toFloat()
         set(v) { coordinates[4] = v.toDouble() }
 
+    /** Z component of the look direction vector. */
     var rotZ: Float
         get() = coordinates[5].toFloat()
         set(v) { coordinates[5] = v.toDouble() }
 
+    /** Position vector (`[posX, posY, posZ]`). */
     var position: XVector
         get() = XVector(posX, posY, posZ)
         set(v) { posX = v.x; posY = v.y; posZ = v.z }
 
+    /** Direction vector (`[rotX, rotY, rotZ]`). */
     var rotation: XVector
         get() = XVector(rotX, rotY, rotZ)
         set(v) { rotX = v.x.toFloat(); rotY = v.y.toFloat(); rotZ = v.z.toFloat() }
 
+    /** Resolves the live Bukkit [World] by [worldId] or [worldName], refreshing both identifiers when found. */
     var world: World?
         get() {
             val result = worldId?.let { Bukkit.getWorld(it) } ?: worldName?.let { Bukkit.getWorld(it) }
@@ -127,6 +145,7 @@ data class LocationData(
             worldName = v?.name ?: worldName
         }
 
+    /** Look pitch in degrees, derived from and written back to the direction vector. */
     var pitch: Float
         get() {
             if (rotX == 0.0F && rotZ == 0.0F) return if (rotY > 0) -90F else 90F
@@ -134,6 +153,7 @@ data class LocationData(
         }
         set(v) = setDirection(pitchDeg = v)
 
+    /** Look yaw in degrees, derived from and written back to the direction vector. */
     var yaw: Float
         get() {
             val twoPI = 2 * Math.PI
@@ -151,6 +171,7 @@ data class LocationData(
         rotZ = cos(yawRad).times(xz).toFloat()
     }
 
+    /** Converts between this data holder and a Bukkit [Location]. */
     var location: XLocation
         get() = XLocation(world, posX, posY, posZ).setDirection(XVector(rotX, rotY, rotZ))
         set(v) {
@@ -160,20 +181,18 @@ data class LocationData(
         }
 
     override fun setPlaceholders(message: String, prefix: String): String {
-        if (!message.contains("{$prefix")) return message
-        var out = message
-            .replace("{${prefix}pos_x}", posX.formatCoord())
-            .replace("{${prefix}position_x}", posX.formatCoord())
-            .replace("{${prefix}pos_y}", posY.formatCoord())
-            .replace("{${prefix}position_y}", posY.formatCoord())
-            .replace("{${prefix}pos_z}", posZ.formatCoord())
-            .replace("{${prefix}position_z}", posZ.formatCoord())
-            .replace("{${prefix}rot_x}", rotX.formatCoord())
-            .replace("{${prefix}rotation_x}", rotX.formatCoord())
-            .replace("{${prefix}rot_y}", rotY.formatCoord())
-            .replace("{${prefix}rotation_y}", rotY.formatCoord())
-            .replace("{${prefix}rot_z}", rotZ.formatCoord())
-            .replace("{${prefix}rotation_z}", rotZ.formatCoord())
+        if ('{' !in message) return message
+        var out = com.xalitoria.util.bukkit.placeholder.PlayerValues.fill(message, prefix) { _, raw ->
+            when (raw) {
+                "pos_x", "position_x" -> posX.formatCoord()
+                "pos_y", "position_y" -> posY.formatCoord()
+                "pos_z", "position_z" -> posZ.formatCoord()
+                "rot_x", "rotation_x" -> rotX.formatCoord()
+                "rot_y", "rotation_y" -> rotY.formatCoord()
+                "rot_z", "rotation_z" -> rotZ.formatCoord()
+                else -> null
+            }
+        }
         if (out.contains("{$prefix")) {
             out = world?.placeholderable?.setPlaceholders(out, prefix) ?: out
         }
@@ -210,9 +229,14 @@ data class LocationData(
         private val threadFormat = ThreadLocal.withInitial {
             DecimalFormat("#.###").apply { roundingMode = RoundingMode.HALF_UP }
         }
+        /** Legacy decimal formatter retained for binary compatibility; prefer [formatCoord]. */
         @Transient
         var df3 = DecimalFormat("#.###").apply { roundingMode = RoundingMode.HALF_UP }
+
+        /** Formats this coordinate to at most three decimal places using [RoundingMode.HALF_UP]. */
         fun Double.formatCoord(): String = threadFormat.get().format(this)
+
+        /** Formats this coordinate to at most three decimal places using [RoundingMode.HALF_UP]. */
         fun Float.formatCoord(): String = threadFormat.get().format(this)
     }
 }

@@ -4,7 +4,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The values of the player placeholders that need no server: how a yaw is written as a direction, how a world's time is written as a
@@ -51,44 +50,92 @@ internal object PlayerValues {
         name.split('_').filter { it.isNotEmpty() }.joinToString(" ") { word -> word.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } }
 
     private val DATE = DateTimeFormatter.ofPattern("MM/dd/yy HH:mm:ss", Locale.US)
+    @Volatile private var cachedDateZone: ZoneId = ZoneId.systemDefault()
+    @Volatile private var cachedDateFormatter: DateTimeFormatter = DATE.withZone(cachedDateZone)
 
     /** [millis] (since the epoch) as `MM/dd/yy HH:mm:ss` in the server's time zone; empty for 0, which is what a player who never played has. */
-    fun date(millis: Long): String =
-        if (millis <= 0) "" else DATE.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(millis))
-
-    private val patternCache = ConcurrentHashMap<String, Regex>()
-    private val ignoreCasePatternCache = ConcurrentHashMap<String, Regex>()
+    fun date(millis: Long): String {
+        if (millis <= 0) return ""
+        val zone = ZoneId.systemDefault()
+        val fmt = if (zone == cachedDateZone) cachedDateFormatter else {
+            DATE.withZone(zone).also {
+                cachedDateZone = zone
+                cachedDateFormatter = it
+            }
+        }
+        return fmt.format(Instant.ofEpochMilli(millis))
+    }
 
     /**
      * Fills every `{<prefix><key>}` of [message] with what [value] answers for it, given the key as written and in lower case. A key that
      * [value] does not know, and a key that it fails on, is left as written, so what is not ours stays for the next filler.
      * [value] is not asked for what the text does not use.
      */
-    fun fill(message: String, prefix: String, value: (key: String, raw: String) -> String?): String {
-        if (!message.contains("{$prefix")) return message
-        val regex = patternCache.computeIfAbsent(prefix) { Regex("\\{${Regex.escape(it)}([^{}]+)\\}") }
-        return regex.replace(message) { match ->
-            val raw = match.groupValues[1]
-            try {
-                value(raw.lowercase(Locale.ROOT), raw)
-            } catch (e: RuntimeException) {
-                null
-            } ?: match.value
-        }
-    }
+    fun fill(message: String, prefix: String, value: (key: String, raw: String) -> String?): String =
+        fillInternal(message, prefix, ignoreCase = false, value = value)
 
-    fun fillIgnoreCase(message: String, prefix: String, value: (key: String, raw: String) -> String?): String {
-        if (!message.contains("{$prefix", ignoreCase = true)) return message
-        val regex = ignoreCasePatternCache.computeIfAbsent(prefix) {
-            Regex("\\{${Regex.escape(it)}([^{}]+)\\}", RegexOption.IGNORE_CASE)
+    /** Case-insensitive variant of [fill] for matching `{<prefix><key>}` placeholders. */
+    fun fillIgnoreCase(message: String, prefix: String, value: (key: String, raw: String) -> String?): String =
+        fillInternal(message, prefix, ignoreCase = true, value = value)
+
+    private inline fun fillInternal(
+        message: String,
+        prefix: String,
+        ignoreCase: Boolean,
+        value: (key: String, raw: String) -> String?,
+    ): String {
+        val len = message.length
+        val prefixLen = prefix.length
+        var open = message.indexOf('{')
+        if (open < 0) return message
+        var out: StringBuilder? = null
+        var lastCopied = 0
+        while (open >= 0 && open + 1 + prefixLen < len) {
+            val keyStart = open + 1 + prefixLen
+            if (message.regionMatches(open + 1, prefix, 0, prefixLen, ignoreCase = ignoreCase)) {
+                var close = -1
+                var nestedOpen = -1
+                var j = keyStart
+                while (j < len) {
+                    val c = message[j]
+                    if (c == '}') {
+                        close = j
+                        break
+                    }
+                    if (c == '{') {
+                        nestedOpen = j
+                        break
+                    }
+                    j++
+                }
+                if (close > keyStart) {
+                    val raw = message.substring(keyStart, close)
+                    val replaced = try {
+                        value(raw.lowercase(Locale.ROOT), raw)
+                    } catch (e: RuntimeException) {
+                        null
+                    }
+                    if (replaced != null) {
+                        val sb = out ?: StringBuilder(len + 16).also { out = it }
+                        sb.append(message, lastCopied, open).append(replaced)
+                        lastCopied = close + 1
+                    }
+                    open = message.indexOf('{', close + 1)
+                    continue
+                } else if (nestedOpen >= 0) {
+                    open = nestedOpen
+                    continue
+                } else if (close == keyStart) {
+                    open = message.indexOf('{', close + 1)
+                    continue
+                } else {
+                    break
+                }
+            }
+            open = message.indexOf('{', open + 1)
         }
-        return regex.replace(message) { match ->
-            val raw = match.groupValues[1]
-            try {
-                value(raw.lowercase(Locale.ROOT), raw)
-            } catch (e: RuntimeException) {
-                null
-            } ?: match.value
-        }
+        val sb = out ?: return message
+        if (lastCopied < len) sb.append(message, lastCopied, len)
+        return sb.toString()
     }
 }

@@ -5,11 +5,15 @@ import com.xalitoria.util.message.PASS_COLOR
 import com.xalitoria.util.message.Placeholderable
 import kotlinx.serialization.Serializable
 
+/**
+ * Configurable text labels for a boolean flag (`true` and `false`), rendered with pass/fail colors.
+ */
 @Serializable
 open class State(
     open val `true`: String? = "true",
     open val `false`: String? = "false",
 ) : Placeholderable {
+    /** Returns the colored label for [state], or `null` if that side is omitted. */
     fun get(state: Boolean, prefix: String = placeholderPrefix): String? =
         if (state) {
             `true`?.let { PASS_COLOR + it }

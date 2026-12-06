@@ -17,15 +17,19 @@ enum class CommandResult(private val value: Int) {
     PASS(1),
     FAIL(0);
 
+    /** Returns the integer code Brigadier expects (`1` for [PASS], `0` for [FAIL]). */
     operator fun invoke(): Int = value
 }
 
+/** Appends a child argument node built by [builder] to this Brigadier builder. */
 inline fun <S, T : ArgumentBuilder<S, T>> ArgumentBuilder<S, T>.nextArg(crossinline builder: () -> ArgumentBuilder<S, *>): T =
     then(builder())
 
+/** Attaches [block] as the fallback executor for this Brigadier argument node. */
 inline fun <S, T : ArgumentBuilder<S, T>> ArgumentBuilder<S, T>.orElse(crossinline block: (CommandContext<S>) -> Int): T =
     executes { block(it) }
 
+/** Resolves the first player matched by the Paper selector argument [arg], or null if none matched. */
 fun CommandContext<CommandSourceStack>.getPlayer(arg: String) =
     getArgument(arg, PlayerSelectorArgumentResolver::class.java)
         .resolve(source).firstOrNull()

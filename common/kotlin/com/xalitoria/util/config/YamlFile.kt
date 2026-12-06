@@ -13,6 +13,10 @@ import java.nio.file.StandardCopyOption
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 
+/**
+ * Typed YAML configuration file backed by `kaml` with atomic saves, missing-file default generation, and automatic
+ * `.bak` rotation for malformed configs via [loadOrBackup]. Unknown keys are ignored so existing admin files keep working.
+ */
 class YamlFile<T>(
     private val path: Path,
     private val serializer: KSerializer<T>,
@@ -21,10 +25,12 @@ class YamlFile<T>(
         configuration = YamlConfiguration(strictMode = false, encodeDefaults = true)
     )
 ) {
+    /** Currently loaded configuration snapshot. */
     @Volatile
     var data: T = default()
         private set
 
+    /** Loads [path] into [data], writing [default] if missing; calls [copyDefaultFromResources] first when provided. */
     fun load(copyDefaultFromResources: (Path) -> Unit = {}) {
         copyDefaultFromResources(path)
 
@@ -80,6 +86,7 @@ class YamlFile<T>(
         }
     }
 
+    /** Atomically serializes and writes [value] to [path] via a temporary file and updates [data]. */
     fun save(value: T = this.data) {
         val dir = path.parent
         dir?.createDirectories()

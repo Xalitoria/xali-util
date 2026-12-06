@@ -38,18 +38,9 @@ interface DatabaseSettings {
 val DatabaseSettings.databaseType: DatabaseType get() = DatabaseType.of(type)
 
 /**
- * The database section a plugin keeps in its configuration: a local SQLite file or a MariaDB/MySQL server. It holds
- * only the settings. Connecting is the plugin's, as this library has no database driver of its own.
- *
- * Defaults differ per plugin (the prefix, the file and the database are named after it), so each one writes them out:
- *
- * ```kotlin
- * val database: DatabaseConfig = DatabaseConfig(
- *     tablePrefix = "xalirefer_",
- *     sqlite = DatabaseConfig.Sqlite("xalirefer.db"),
- *     mysql = DatabaseConfig.Mysql(database = "refer"),
- * )
- * ```
+ * Serializable `database` configuration section for either a local SQLite file or a remote MariaDB/MySQL server.
+ * Holds settings only; each plugin supplies its own default prefix, filename, and database name and opens connections
+ * via `util/database`.
  */
 @Serializable
 data class DatabaseConfig(
@@ -79,6 +70,8 @@ data class DatabaseConfig(
         val password: String = "",
         @SerialName("use-ssl")
         val useSsl: Boolean = false,
+        @SerialName("ssl-mode")
+        val sslMode: String = "",
         @SerialName("pool-size")
         val poolSize: Int = 10,
     ) {
@@ -87,7 +80,10 @@ data class DatabaseConfig(
          * server for INFORMATION_SCHEMA columns it doesn't have and fails before the schema is read.
          */
         fun jdbcUrl(type: DatabaseType): String = when (type) {
-            DatabaseType.MARIADB -> "jdbc:mariadb://$host:$port/$database?sslMode=${if (useSsl) "trust" else "disable"}"
+            DatabaseType.MARIADB -> {
+                val mode = sslMode.trim().takeIf { it.isNotEmpty() } ?: if (useSsl) "verify-full" else "disable"
+                "jdbc:mariadb://$host:$port/$database?sslMode=$mode"
+            }
             DatabaseType.MYSQL -> "jdbc:mysql://$host:$port/$database?useSSL=$useSsl"
             DatabaseType.SQLITE -> throw IllegalArgumentException("SQLite has no host: it is a file")
         }

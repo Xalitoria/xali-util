@@ -26,12 +26,20 @@ class OfflineCache<K : Any, T : Any>(
     private val scope: CoroutineScope,
     private val maxAge: () -> Long,
     private val failed: (K, Exception) -> Unit,
+    private val maxEntries: Int,
     private val load: suspend (K) -> T?,
 ) {
+    constructor(
+        scope: CoroutineScope,
+        maxAge: () -> Long,
+        failed: (K, Exception) -> Unit,
+        load: suspend (K) -> T?,
+    ) : this(scope, maxAge, failed, DEFAULT_MAX_ENTRIES, load)
+
     /** One answer: [value] (null: there is no row) as it was read at [at] (milliseconds since the epoch; 0 for out of date). */
     class Read<T : Any>(val value: T?, val at: Long)
 
-    private class Slot<T : Any>(@Volatile var read: Read<T>, now: Long) {
+    private class Slot<T : Any>(@Volatile var read: Read<T>, now: Long, @Volatile var epoch: Long) {
         @Volatile
         var asked = now
 
@@ -54,17 +62,23 @@ class OfflineCache<K : Any, T : Any>(
         val now = System.currentTimeMillis()
         slot.asked = now
         val read = slot.read
-        if (now - read.at > maxAge()) start(key)
-        return read
+        val stale = slot.epoch != epoch.get() || now - read.at > maxAge()
+        if (stale) start(key)
+        return if (slot.epoch != epoch.get() && read.at != 0L) Read(read.value, 0L) else read
     }
 
     /** What is held of [key] right now, without starting a read or counting as a request. */
-    fun peek(key: K): Read<T>? = slots[key]?.read
+    fun peek(key: K): Read<T>? {
+        val slot = slots[key] ?: return null
+        val read = slot.read
+        return if (slot.epoch != epoch.get() && read.at != 0L) Read(read.value, 0L) else read
+    }
 
     /** Writes [value] straight in for [key] as fresh now, so that a local change shows at once; a read under way is dropped. */
     fun put(key: K, value: T?) {
         val now = System.currentTimeMillis()
-        slots[key] = Slot(Read(value, now), now)
+        slots[key] = Slot(Read(value, now), now, epoch.get())
+        evictIfOverCap(key, now)
     }
 
     /** What is held of [key] is out of date: it is read again on the next request, and answers with what it has until then. */
@@ -78,7 +92,7 @@ class OfflineCache<K : Any, T : Any>(
 
     /** Everything that is held is out of date, as after a command that changed many keys. */
     fun invalidateAll() {
-        slots.keys.forEach(::invalidate)
+        epoch.incrementAndGet()
     }
 
     /** Forgets what is held of [key]. */
@@ -98,6 +112,23 @@ class OfflineCache<K : Any, T : Any>(
         slots.entries.removeIf { !keep(it.key) && it.value.asked < limit }
     }
 
+    private fun evictIfOverCap(keepKey: K, now: Long) {
+        if (maxEntries <= 0 || slots.size <= maxEntries) return
+        val limit = now - IDLE_MINUTES * 60_000
+        slots.entries.removeIf { it.key != keepKey && it.value.asked < limit }
+        if (slots.size <= maxEntries) return
+        val excess = slots.size - maxEntries
+        var removed = 0
+        val it = slots.entries.iterator()
+        while (it.hasNext() && removed < excess) {
+            val entry = it.next()
+            if (entry.key != keepKey) {
+                it.remove()
+                removed++
+            }
+        }
+    }
+
     private fun start(key: K) {
         if (!loading.add(key)) return
         val startedEpoch = epoch.get()
@@ -107,15 +138,23 @@ class OfflineCache<K : Any, T : Any>(
             try {
                 val value = load(key)
                 val now = System.currentTimeMillis()
+                var inserted = false
                 slots.compute(key) { _, current ->
                     when {
                         epoch.get() != startedEpoch -> current
                         current !== seen -> current
-                        current == null -> Slot(Read(value, now), now)
+                        current == null -> {
+                            inserted = true
+                            Slot(Read(value, now), now, startedEpoch)
+                        }
                         current.version != seenVersion -> current
-                        else -> current.also { it.read = Read(value, now) }
+                        else -> current.also {
+                            it.read = Read(value, now)
+                            it.epoch = startedEpoch
+                        }
                     }
                 }
+                if (inserted) evictIfOverCap(key, now)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -128,5 +167,6 @@ class OfflineCache<K : Any, T : Any>(
 
     companion object {
         const val IDLE_MINUTES = 10L
+        const val DEFAULT_MAX_ENTRIES = 10_000
     }
 }
