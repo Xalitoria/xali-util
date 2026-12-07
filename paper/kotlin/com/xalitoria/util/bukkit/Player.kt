@@ -119,78 +119,6 @@ internal fun isVisibleToImpl(target: Player, viewer: CommandSender?): Boolean {
     return seesVanishedImpl(viewer)
 }
 
-@PublishedApi
-internal fun visiblePlayersImpl(server: Server, viewer: CommandSender?): List<Player> {
-    val online = server.onlinePlayers
-    if (viewer !is Player) return ArrayList(online)
-    val out = ArrayList<Player>(online.size)
-    val viewerId = viewer.uniqueId
-    var pvChecked = false
-    var pvPlugin: Plugin? = null
-    var pvHandle: MethodHandle? = null
-    var fallbackSees: Boolean? = null
-    for (target in online) {
-        if (target.uniqueId == viewerId) {
-            out.add(target)
-            continue
-        }
-        if (!viewer.canSee(target)) continue
-        if (!target.isVanished()) {
-            out.add(target)
-            continue
-        }
-        if (!pvChecked) {
-            pvChecked = true
-            pvPlugin = activeVanishPlugin(viewer)
-            pvHandle = pvPlugin?.let(::vanishApiCanSee)
-        }
-        val visible = if (pvPlugin != null) {
-            val h = pvHandle
-            if (h != null) runCatching { h.invoke(viewer, target) as Boolean }.getOrDefault(false) else false
-        } else {
-            fallbackSees ?: seesVanishedImpl(viewer).also { fallbackSees = it }
-        }
-        if (visible) out.add(target)
-    }
-    return out
-}
-
-@PublishedApi
-internal fun visiblePlayerNamesImpl(server: Server, viewer: CommandSender?): List<String> {
-    val online = server.onlinePlayers
-    if (viewer !is Player) return online.mapTo(ArrayList(online.size)) { it.name }
-    val out = ArrayList<String>(online.size)
-    val viewerId = viewer.uniqueId
-    var pvChecked = false
-    var pvPlugin: Plugin? = null
-    var pvHandle: MethodHandle? = null
-    var fallbackSees: Boolean? = null
-    for (target in online) {
-        if (target.uniqueId == viewerId) {
-            out.add(target.name)
-            continue
-        }
-        if (!viewer.canSee(target)) continue
-        if (!target.isVanished()) {
-            out.add(target.name)
-            continue
-        }
-        if (!pvChecked) {
-            pvChecked = true
-            pvPlugin = activeVanishPlugin(viewer)
-            pvHandle = pvPlugin?.let(::vanishApiCanSee)
-        }
-        val visible = if (pvPlugin != null) {
-            val h = pvHandle
-            if (h != null) runCatching { h.invoke(viewer, target) as Boolean }.getOrDefault(false) else false
-        } else {
-            fallbackSees ?: seesVanishedImpl(viewer).also { fallbackSees = it }
-        }
-        if (visible) out.add(target.name)
-    }
-    return out
-}
-
 /**
  * Whether this sender has permission to see vanished players (`pv.see`, `sv.see`, `pv.see.level<1..100>`,
  * `sv.see.level<1..100>`, `essentials.vanish.see`, or `cmi.seevanished`), for checks across servers where
@@ -209,11 +137,13 @@ inline fun Player.isVisibleTo(viewer: CommandSender?): Boolean = isVisibleToImpl
 
 /** The online players on this server that [viewer] is allowed to see (see [isVisibleTo]). */
 @Suppress("NOTHING_TO_INLINE")
-inline fun Server.visiblePlayers(viewer: CommandSender?): List<Player> = visiblePlayersImpl(this, viewer)
+inline fun Server.visiblePlayers(viewer: CommandSender?): List<Player> =
+    onlinePlayers.filter { it.isVisibleTo(viewer) }
 
 /** The names of the online players on this server that [viewer] is allowed to see (see [isVisibleTo]). */
 @Suppress("NOTHING_TO_INLINE")
-inline fun Server.visiblePlayerNames(viewer: CommandSender?): List<String> = visiblePlayerNamesImpl(this, viewer)
+inline fun Server.visiblePlayerNames(viewer: CommandSender?): List<String> =
+    onlinePlayers.filter { it.isVisibleTo(viewer) }.map { it.name }
 
 /** The username, or the UUID for a player whose name isn't cached. */
 val OfflinePlayer.nameOrId: String

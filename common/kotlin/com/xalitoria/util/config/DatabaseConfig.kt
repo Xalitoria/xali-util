@@ -70,8 +70,6 @@ data class DatabaseConfig(
         val password: String = "",
         @SerialName("use-ssl")
         val useSsl: Boolean = false,
-        @SerialName("ssl-mode")
-        val sslMode: String = "",
         @SerialName("pool-size")
         val poolSize: Int = 10,
     ) {
@@ -80,10 +78,7 @@ data class DatabaseConfig(
          * server for INFORMATION_SCHEMA columns it doesn't have and fails before the schema is read.
          */
         fun jdbcUrl(type: DatabaseType): String = when (type) {
-            DatabaseType.MARIADB -> {
-                val mode = sslMode.trim().takeIf { it.isNotEmpty() } ?: if (useSsl) "verify-full" else "disable"
-                "jdbc:mariadb://$host:$port/$database?sslMode=$mode"
-            }
+            DatabaseType.MARIADB -> "jdbc:mariadb://$host:$port/$database?sslMode=${if (useSsl) "verify-full" else "disable"}"
             DatabaseType.MYSQL -> "jdbc:mysql://$host:$port/$database?useSSL=$useSsl"
             DatabaseType.SQLITE -> throw IllegalArgumentException("SQLite has no host: it is a file")
         }
