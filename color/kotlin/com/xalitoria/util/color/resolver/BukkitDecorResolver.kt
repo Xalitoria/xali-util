@@ -1,5 +1,6 @@
 package com.xalitoria.util.color.resolver
 
+import com.xalitoria.util.color.CLEAR
 import com.xalitoria.util.color.COLOR_DELIM
 import com.xalitoria.util.color.SECTION
 import com.xalitoria.util.color.codeDecorRegex
@@ -28,7 +29,7 @@ object BukkitDecorResolver : ColorResolver() {
                 'm' -> "<st>"
                 'n' -> "<u>"
                 'o' -> "<i>"
-                'r' -> "<reset>"
+                'r' -> "$CLEAR<white>"
                 else -> null
             }
             if (replacement != null) {

@@ -81,7 +81,9 @@ The functions are extensions on `String` (and, for the ones that build text, on 
 
 A color ends the decorations before it, as in legacy chat, with negations (`<!b>` and so on) rather than `<reset>`:
 `<reset>` closes every open tag, so `<click:...>&b&lText &9&lMore</click>` would lose its click and print `</click>`.
-An explicit `&r` is still `<reset>`. A CMI gradient comes out as one color tag per character.
+`&r` and `§r` do the same (`<!obf><!b><!st><!u><!i><white>`), so a trailing reset from a nickname or placeholder inside
+`<hover>` or `<click>` keeps those tags open; an explicit MiniMessage `<reset>` stays `<reset>`. A CMI gradient comes
+out as one color tag per character.
 
 ### Resolvers
 
