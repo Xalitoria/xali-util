@@ -3,6 +3,8 @@ import com.velocitypowered.api.permission.Tristate
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ServerConnection
 import com.velocitypowered.api.proxy.server.ServerInfo
+import com.xalitoria.util.config.ConfigLoadException
+import com.xalitoria.util.config.logConfigError
 import com.xalitoria.util.message.PLAIN
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.pass
@@ -134,5 +136,31 @@ class VelocityHelpersTest {
             ),
             entries,
         )
+    }
+
+    @Test
+    fun `SLF4J logConfigError omits stacktrace unless debug is enabled`() {
+        val entries = mutableListOf<Triple<String, String, Throwable?>>()
+        val logger = Proxy.newProxyInstance(Logger::class.java.classLoader, arrayOf(Logger::class.java)) { _, method, args ->
+            when (method.name) {
+                "warn", "error" -> {
+                    entries.add(Triple(method.name, args?.getOrNull(0) as? String ?: "", args?.getOrNull(1) as? Throwable))
+                    Unit
+                }
+                else -> null
+            }
+        } as Logger
+        val root = IllegalArgumentException("port must be 1..65535")
+        val wrapped = ConfigLoadException(null, "config.yml: port must be 1..65535", cause = root)
+
+        logger.logConfigError(wrapped, debug = false, hint = "Fix config.yml.")
+        logger.logConfigError(wrapped, debug = true, warn = true)
+
+        assertEquals(2, entries.size)
+        assertEquals("error", entries[0].first)
+        assertEquals("config.yml: port must be 1..65535\nFix config.yml.", entries[0].second)
+        assertEquals(null, entries[0].third)
+        assertEquals("warn", entries[1].first)
+        assertEquals(root, entries[1].third)
     }
 }

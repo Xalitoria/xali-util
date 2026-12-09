@@ -25,6 +25,9 @@ class YamlFile<T>(
         configuration = YamlConfiguration(strictMode = false, encodeDefaults = true)
     )
 ) {
+    /** Path of the backing YAML file. */
+    val file: Path get() = path
+
     /** Currently loaded configuration snapshot. */
     @Volatile
     var data: T = default()
@@ -32,15 +35,31 @@ class YamlFile<T>(
 
     /** Loads [path] into [data], writing [default] if missing; calls [copyDefaultFromResources] first when provided. */
     fun load(copyDefaultFromResources: (Path) -> Unit = {}) {
-        copyDefaultFromResources(path)
+        loadValidated(validate = {}, copyDefaultFromResources = copyDefaultFromResources)
+    }
 
-        data = if (!path.exists()) {
-            val d = default()
-            save(d)
-            d
-        } else {
-            val text = Files.readString(path)
-            yaml.decodeFromString(serializer, text)
+    /**
+     * Loads [path] and runs [validate] before updating [data], so a syntax, schema, or validation error leaves the
+     * previous [data] intact and throws a formatted [ConfigLoadException].
+     */
+    fun loadValidated(validate: (T) -> Unit, copyDefaultFromResources: (Path) -> Unit = {}) {
+        var text: String? = null
+        try {
+            copyDefaultFromResources(path)
+            val loaded = if (!path.exists()) {
+                val d = default()
+                validate(d)
+                save(d)
+                return
+            } else {
+                text = Files.readString(path)
+                val decoded = yaml.decodeFromString(serializer, text)
+                validate(decoded)
+                decoded
+            }
+            data = loaded
+        } catch (e: Exception) {
+            throw ConfigErrors.toException(path, e, text)
         }
     }
 
@@ -56,6 +75,7 @@ class YamlFile<T>(
         validate: (T) -> Unit = {},
         onBackup: (backup: Path, error: Exception) -> Unit = { _, _ -> },
     ): Path? {
+        var text: String? = null
         return try {
             copyDefaultFromResources(path)
             if (!path.exists()) {
@@ -63,25 +83,27 @@ class YamlFile<T>(
                 validate(d)
                 save(d)
             } else {
-                val loaded = yaml.decodeFromString(serializer, Files.readString(path))
+                text = Files.readString(path)
+                val loaded = yaml.decodeFromString(serializer, text)
                 validate(loaded)
                 data = loaded
             }
             null
         } catch (e: Exception) {
-            if (!isBrokenConfigError(e) || !path.exists()) throw e
+            val formatted = ConfigErrors.toException(path, e, text)
+            if (!isBrokenConfigError(e) || !path.exists()) throw formatted
             val backup = backup(path)
             copyDefaultFromResources(path)
             if (path.exists()) {
-                val text = Files.readString(path)
-                val loaded = yaml.decodeFromString(serializer, text)
+                val freshText = Files.readString(path)
+                val loaded = yaml.decodeFromString(serializer, freshText)
                 validate(loaded)
                 data = loaded
             } else {
                 val defaults = default()
                 save(defaults)
             }
-            onBackup(backup, e)
+            onBackup(backup, formatted)
             backup
         }
     }
@@ -108,8 +130,10 @@ class YamlFile<T>(
 
     companion object {
         /** Whether [error] indicates a malformed or schema-incompatible configuration rather than an I/O failure. */
-        fun isBrokenConfigError(error: Throwable): Boolean =
-            error is SerializationException || error is IllegalArgumentException || error is MalformedInputException
+        fun isBrokenConfigError(error: Throwable): Boolean {
+            if (error is ConfigLoadException) return error.cause?.let(::isBrokenConfigError) ?: true
+            return error is SerializationException || error is IllegalArgumentException || error is MalformedInputException
+        }
 
         /**
          * Moves [path] aside to `<name>.bak` (or `<name>.bak.1`, `<name>.bak.2`, ... if earlier backups already exist)
