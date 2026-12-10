@@ -35,8 +35,7 @@ Add **one** platform artifact, plus optional siblings only where needed:
 
 1. Add the Xali Maven repository and your platform dependency.
 
-**File** `build.gradle.kts`
-
+**File:** `build.gradle.kts`
 ```kotlin
 repositories {
     maven("https://maven.xali.host/releases") {
@@ -71,14 +70,16 @@ val welcome = filler.fill("Welcome back, {player}!", "player" to player.name)   
 player.runTask(plugin) { player.pass(welcome) }                                  // green text on player's thread
 ```
 
-## Contents
+## Documentation
 
-- **[Installation](Installation)** — Gradle and Maven setup, coordinates, catalog aliases, runtime loading (`api` vs. shading), and publishing order.
-- **[Messages and Colors](Messages-and-Colors)** — `Audience` and `Logger` messaging, `LocalizedPlaceholders`, `SafeFiller`, `Pager`/`PageMeta`, serializable message models, injection defense, and `com.xalitoria.util.color`.
-- **[Config and Data](Config-and-Data)** — `YamlFile`, `ConfigErrors`, `parseDuration`, `ticks`, `DatabaseConfig` + `util/database`, `util/redis`, `OfflineCache`, and leaderboard periods.
-- **[Platform and Scheduling](Platform-and-Scheduling)** — Folia-safe Paper schedulers, Paper Brigadier/permissions/vanish/placeholders/`Location`/`Vector`, Velocity helpers, and `util/link` + `ForwardingSecret`.
-- **[Public API](Public-API)** — Copy-pasteable recipes for all seven libraries with exact imports.
-- **[Troubleshooting](Troubleshooting)** — Problem/Fix entries with Bad vs. Good code snippets.
+| Page | Covers |
+|---|---|
+| [Installation](Installation) | Gradle and Maven setup, coordinates, catalog aliases, runtime loading (`api` vs. shading), and publishing order. |
+| [Messages and Colors](Messages-and-Colors) | `Audience` and `Logger` messaging, `LocalizedPlaceholders`, `SafeFiller`, `Pager`, injection defense, and `color`. |
+| [Config and Data](Config-and-Data) | `YamlFile`, `ConfigErrors`, `parseDuration`, `DatabaseConfig` + `util/database`, `util/redis`, `OfflineCache`, and `PeriodClock`. |
+| [Platform and Scheduling](Platform-and-Scheduling) | Folia-safe Paper schedulers, Brigadier, vanish/placeholders, Velocity helpers, and `util/link` + `ForwardingSecret`. |
+| [Public API](Public-API) | Copy-pasteable Kotlin and Java recipes for all seven libraries with exact imports. |
+| [Troubleshooting](Troubleshooting) | Cause-and-fix entries with Bad vs. Good code snippets. |
 
 ## See also
 

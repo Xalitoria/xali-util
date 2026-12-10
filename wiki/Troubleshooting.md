@@ -34,8 +34,7 @@ PRAGMA temp_store = MEMORY;
 
 **Fix**: MySQL Connector/J queries metadata columns removed in MariaDB 11. Set `database.type: mariadb` so `DatabaseConfig` selects `org.mariadb.jdbc.Driver` and `jdbc:mariadb://...`.
 
-**File** `config.yml`
-
+**File:** `config.yml`
 ```yaml
 # Bad: loads MySQL Connector/J against MariaDB 11
 database:

@@ -30,8 +30,7 @@ Each artifact declares its runtime libraries as `api` so Paper and Velocity libr
 
 ### Standard Gradle projects
 
-**File** `build.gradle.kts`
-
+**File:** `build.gradle.kts`
 ```kotlin
 repositories {
     maven("https://maven.xali.host/releases") {
@@ -60,8 +59,7 @@ dependencies {
 
 Projects applying `mc.xalitoria:xali-catalog`, `mc.xalitoria.minecraft`, and `mc.xalitoria.conventions` use the catalog aliases directly:
 
-**File** `paper/build.gradle.kts`
-
+**File:** `paper/build.gradle.kts`
 ```kotlin
 dependencies {
     api(libs.xalicraft.util.paper)
@@ -70,8 +68,7 @@ dependencies {
 }
 ```
 
-**File** `velocity/build.gradle.kts`
-
+**File:** `velocity/build.gradle.kts`
 ```kotlin
 dependencies {
     api(libs.xalicraft.util.velocity)
@@ -80,8 +77,7 @@ dependencies {
 }
 ```
 
-**File** `common/build.gradle.kts`
-
+**File:** `common/build.gradle.kts`
 ```kotlin
 dependencies {
     compileOnly(libs.xalicraft.util.common)
@@ -89,8 +85,7 @@ dependencies {
 }
 ```
 
-**File** `build.gradle.kts` *(standalone `color` consumer)*
-
+**File:** `build.gradle.kts` (standalone `color` consumer)
 ```kotlin
 dependencies {
     api(libs.xalicraft.color)
@@ -99,8 +94,7 @@ dependencies {
 
 ## Maven
 
-**File** `pom.xml`
-
+**File:** `pom.xml`
 ```xml
 <repositories>
     <repository>
