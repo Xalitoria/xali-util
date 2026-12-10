@@ -73,5 +73,5 @@ player.runTask(plugin) {
 
 ## Repository documentation
 
-- [Repository README](https://github.com/Xalitoria/xali-util/blob/main/README.md) — workspace overview, module details, and development notes.
+- [Repository README](https://github.com/Xalitoria/xali-util/blob/main/README.md) — module overview, platform targets, and development notes.
 - [Color README](https://github.com/Xalitoria/xali-util/blob/main/color/README.md) — color syntax reference and golden test workflow.

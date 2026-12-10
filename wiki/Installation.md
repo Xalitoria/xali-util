@@ -58,9 +58,9 @@ dependencies {
 }
 ```
 
-### Inside the Xali workspace (`xali-gradle`)
+### With the `xali-gradle` version catalog
 
-Xali modules use the shared version catalog (`xali-gradle/libs.versions.toml`) and the `mc.xalitoria.minecraft` + `mc.xalitoria.conventions` Gradle plugins:
+Modules built with `xali-gradle` (`mc.xalitoria:xali-catalog`, `mc.xalitoria.minecraft`, and `mc.xalitoria.conventions`) can reference the pinned catalog aliases:
 
 ```kotlin
 // Paper plugin
@@ -147,10 +147,12 @@ Paper plugins (via Paper's `PluginLoader`) and Velocity plugins built with `mc.x
 
 ## Building and testing locally
 
-Run all unit tests across the seven libraries from the workspace root:
+Clone the repository and run all unit tests across the seven libraries:
 
 ```console
-user $ ./gradlew :util:test
+user $ git clone https://github.com/Xalitoria/xali-util.git
+user $ cd xali-util
+user $ ./gradlew test
 ```
 
 To test unpublished changes against another local project, install the artifacts into your local Maven repository (`~/.m2`):
@@ -160,7 +162,7 @@ user $ ./gradlew publishToMavenLocal
 ```
 
 > [!NOTE]
-> Inside the full Xali multi-repo workspace, plugins compile and test directly against the checked-out `util` subprojects via project substitution. Standalone repository checkouts resolve published versions from `https://maven.xali.host/releases` (falling back to `mavenLocal()`).
+> Downstream repositories resolve published versions from `https://maven.xali.host/releases`, falling back to `mavenLocal()` when configured.
 
 ## Publishing order
 
@@ -172,7 +174,7 @@ Because downstream POM files record the exact versions they were built against, 
 4. **`link`** and **`redis`** — no Xali dependencies; can be published at any time.
 
 ```console
-user $ ./gradlew :util:color:publish :util:common:publish :util:paper:publish :util:velocity:publish :util:link:publish :util:database:publish :util:redis:publish
+user $ ./gradlew :color:publish :common:publish :paper:publish :velocity:publish :link:publish :database:publish :redis:publish
 ```
 
 Credentials are read from environment variables `MAVEN_USER` and `MAVEN_TOKEN`, or Gradle properties `maven.user` and `maven.token`.
