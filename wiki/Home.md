@@ -85,3 +85,9 @@ player.runTask(plugin) { player.pass(welcome) }                                 
 
 - [Repository README](https://github.com/Xalitoria/xali-util/blob/main/README.md) — module layout and development notes.
 - [Color README](https://github.com/Xalitoria/xali-util/blob/main/color/README.md) — color syntax reference and golden test workflow.
+
+## External Resources
+
+- **GitHub**: [Xalitoria/xali-util](https://github.com/Xalitoria/xali-util) ([Issues](https://github.com/Xalitoria/xali-util/issues), [License](https://github.com/Xalitoria/xali-util/blob/main/LICENSE))
+- **Maven Repository**: [maven.xali.host/releases](https://maven.xali.host/releases) (`com.xalitoria.util:*`, `com.xalitoria:*`)
+- **Documentation**: [PaperMC Docs](https://docs.papermc.io/paper/), [Folia Docs](https://docs.papermc.io/folia/), [Velocity Docs](https://docs.papermc.io/velocity/), [Adventure Docs](https://docs.advntr.dev/), [JetBrains Exposed](https://www.jetbrains.com/help/exposed/), [kaml](https://github.com/charleskorn/kaml)
