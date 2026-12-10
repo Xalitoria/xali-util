@@ -361,3 +361,7 @@ helpers, so keep names and signatures stable: the plugins see a change only afte
 
 - [Paper scheduling](https://docs.papermc.io/paper/dev/scheduler/) — the schedulers the helpers wrap
 - [kaml](https://github.com/charleskorn/kaml) — the YAML library behind `YamlFile`
+
+## License
+
+Copyright (C) 2026 Xalitoria. Licensed under the **GNU Lesser General Public License v3.0 or later** (`LGPL-3.0-or-later`), see [`LICENSE`](LICENSE).
