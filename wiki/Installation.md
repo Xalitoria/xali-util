@@ -1,41 +1,46 @@
 # Installation
 
-All seven **XaliUtil** artifacts are published to `https://maven.xali.host/releases`. Depend on one platform artifact (`paper`, `velocity`, or `common`) and add `database`, `link`, `redis`, or standalone `color` only where needed.
+All eight **XaliUtil** libraries live on `https://maven.xali.host/releases`. Pick one platform library (`paper`, `velocity`, or `common`). Then add `database`, `link`, `redis`, or standalone `strings` / `color` only when you need them.
 
-## Artifact coordinates
+## Artifact Coordinates
 
-| Module | Group | Artifact | Version | Catalog Alias | Transitive Xali Deps |
+| Module | Group | Artifact | Version | Catalog Alias | Pulled-In Xali Libraries |
 |---|---|---|---|---|---|
-| `color` | `com.xalitoria` | `color` | `0.3.3` | `libs.xalicraft.color` | *(none)* |
-| `common` | `com.xalitoria.util` | `common` | `0.12.0` | `libs.xalicraft.util.common` | `com.xalitoria:color` |
-| `paper` | `com.xalitoria.util` | `paper` | `0.12.0` | `libs.xalicraft.util.paper` | `com.xalitoria.util:common`, `com.xalitoria:color` |
-| `velocity` | `com.xalitoria.util` | `velocity` | `0.12.0` | `libs.xalicraft.util.velocity` | `com.xalitoria.util:common`, `com.xalitoria:color` |
-| `link` | `com.xalitoria` | `link` | `0.1.2` | `libs.xalicraft.link` | *(none)* |
-| `database` | `com.xalitoria` | `database` | `0.2.5` | `libs.xalicraft.database` | `com.xalitoria.util:common`, `com.xalitoria:color` |
-| `redis` | `com.xalitoria` | `redis` | `0.1.2` | `libs.xalicraft.redis` | *(none)* |
+| `color` | `com.xalitoria.util` | `color` | `0.4.0` | `libs.xali.util.color` | *(none)* |
+| `strings` | `com.xalitoria.util` | `strings` | `0.1.0` | `libs.xali.util.strings` | `com.xalitoria.util:color` |
+| `common` | `com.xalitoria.util` | `common` | `0.13.0` | `libs.xali.util.common` | `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `paper` | `com.xalitoria.util` | `paper` | `0.13.0` | `libs.xali.util.paper` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `velocity` | `com.xalitoria.util` | `velocity` | `0.13.0` | `libs.xali.util.velocity` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `link` | `com.xalitoria.util` | `link` | `0.2.0` | `libs.xali.util.link` | *(none)* |
+| `database` | `com.xalitoria.util` | `database` | `0.2.6` | `libs.xali.util.database` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `redis` | `com.xalitoria.util` | `redis` | `0.1.3` | `libs.xali.util.redis` | *(none)* |
 
-### Transitive runtime libraries
+### Transitive Runtime Libraries
 
-Each artifact declares its runtime libraries as `api` so Paper and Velocity library loaders download them automatically:
+"Transitive" dependencies are extra libraries that Gradle or Maven pulls in automatically when you add one XaliUtil artifact. Each module marks its runtime libraries as `api(...)`, so Paper and Velocity loaders can download them automatically on startup:
 
-- **`color`**: Mixbox (`com.scrtwpns:mixbox`), Adventure (`adventure-api`, `adventure-extra-kotlin`, `adventure-nbt`, `adventure-text-minimessage`, Gson/Legacy/Plain serializers).
-- **`common`**: `color`, `kotlinx-coroutines-core`, `kotlinx-serialization-core`, `kotlinx-serialization-json`, `kotlinx-datetime`, `kaml`, and the Adventure bundle.
+- **`color`**: Mixbox (`com.scrtwpns:mixbox`) only — Java 8, Adventure-free.
+- **`strings`**: `color` and `kotlinx-serialization-core` — Java 11, Adventure-free.
+- **`common`**: `strings`, `kotlinx-coroutines-core`, `kotlinx-serialization-core`, `kotlinx-serialization-json`, `kaml`, and the Adventure bundle.
 - **`paper`**: `common` (`paper-api` is `compileOnly`).
 - **`velocity`**: `common` (`velocity-api` is `compileOnly`).
 - **`link`**: JDK and Kotlin standard library only.
 - **`database`**: `common`, Exposed (`exposed-core`, `exposed-jdbc`, `exposed-migration-jdbc`), HikariCP, and the SQLite, MariaDB, and MySQL JDBC drivers.
 - **`redis`**: Jedis (`redis.clients:jedis`), `kaml`, and `kotlinx-serialization-json`.
 
-## Gradle (Kotlin DSL)
+## Adding XaliUtil to Your Project
 
-### Standard Gradle projects
+### Gradle (Kotlin DSL)
+
+#### Standard Gradle Projects
+
+The `api(...)` configuration requires the `kotlin("jvm")` or `java-library` plugin and is downloaded on startup only when using `mc.xalitoria.minecraft`. If you are not using `mc.xalitoria.minecraft`, use `implementation(...)` and shade it, or register a custom Paper `PluginLoader` (see the tip under [Runtime Loading](Installation#runtime-loading-api-vs-shading)).
 
 **File:** `build.gradle.kts`
 ```kotlin
 repositories {
     maven("https://maven.xali.host/releases") {
         content {
-            includeGroup("com.xalitoria")
             includeGroup("com.xalitoria.util")
         }
     }
@@ -43,56 +48,56 @@ repositories {
 }
 
 dependencies {
-    // Pick one platform artifact:
-    api("com.xalitoria.util:paper:0.12.0")             // Paper / Folia plugin
-    // api("com.xalitoria.util:velocity:0.12.0")       // Velocity 4 proxy plugin
-    // compileOnly("com.xalitoria.util:common:0.12.0") // Platform-neutral submodule
+    // Pick one platform library:
+    api("com.xalitoria.util:paper:0.13.0")             // Paper / Folia plugin
+    // api("com.xalitoria.util:velocity:0.13.0")       // Velocity 4 proxy plugin
+    // compileOnly("com.xalitoria.util:common:0.13.0") // Shared submodule (no platform API)
 
-    // Optional siblings:
-    api("com.xalitoria:database:0.2.5")
-    api("com.xalitoria:link:0.1.2")
-    api("com.xalitoria:redis:0.1.2")
+    // Optional extra libraries:
+    api("com.xalitoria.util:database:0.2.6")
+    api("com.xalitoria.util:link:0.2.0")
+    api("com.xalitoria.util:redis:0.1.3")
 }
 ```
 
-### With the `xali-gradle` version catalog
+#### With the xali-gradle Version Catalog
 
-Projects applying `mc.xalitoria:xali-catalog`, `mc.xalitoria.minecraft`, and `mc.xalitoria.conventions` use the catalog aliases directly:
+Projects using `mc.xalitoria:xali-catalog`, `mc.xalitoria.minecraft`, and `mc.xalitoria.conventions` can use `libs.*` aliases instead of writing version numbers by hand:
 
 **File:** `paper/build.gradle.kts`
 ```kotlin
 dependencies {
-    api(libs.xalicraft.util.paper)
-    api(libs.xalicraft.database)
-    api(libs.xalicraft.link)
+    api(libs.xali.util.paper)
+    api(libs.xali.util.database)
+    api(libs.xali.util.link)
 }
 ```
 
 **File:** `velocity/build.gradle.kts`
 ```kotlin
 dependencies {
-    api(libs.xalicraft.util.velocity)
-    api(libs.xalicraft.link)
-    api(libs.xalicraft.redis)
+    api(libs.xali.util.velocity)
+    api(libs.xali.util.link)
+    api(libs.xali.util.redis)
 }
 ```
 
 **File:** `common/build.gradle.kts`
 ```kotlin
 dependencies {
-    compileOnly(libs.xalicraft.util.common)
-    compileOnly(libs.xalicraft.link)
+    compileOnly(libs.xali.util.common)
+    compileOnly(libs.xali.util.link)
 }
 ```
 
 **File:** `build.gradle.kts` (standalone `color` consumer)
 ```kotlin
 dependencies {
-    api(libs.xalicraft.color)
+    api(libs.xali.util.color)
 }
 ```
 
-## Maven
+### Maven
 
 **File:** `pom.xml`
 ```xml
@@ -104,83 +109,86 @@ dependencies {
 </repositories>
 
 <dependencies>
-    <!-- Paper / Folia plugin (re-exports common and color) -->
+    <!-- Paper / Folia plugin (re-exports common, strings, and color) -->
     <dependency>
         <groupId>com.xalitoria.util</groupId>
         <artifactId>paper</artifactId>
-        <version>0.12.0</version>
+        <version>0.13.0</version>
     </dependency>
 
-    <!-- Optional siblings -->
+    <!-- Optional extra libraries -->
     <dependency>
-        <groupId>com.xalitoria</groupId>
+        <groupId>com.xalitoria.util</groupId>
         <artifactId>database</artifactId>
-        <version>0.2.5</version>
+        <version>0.2.6</version>
     </dependency>
     <dependency>
-        <groupId>com.xalitoria</groupId>
+        <groupId>com.xalitoria.util</groupId>
         <artifactId>link</artifactId>
-        <version>0.1.2</version>
+        <version>0.2.0</version>
     </dependency>
     <dependency>
-        <groupId>com.xalitoria</groupId>
+        <groupId>com.xalitoria.util</groupId>
         <artifactId>redis</artifactId>
-        <version>0.1.2</version>
+        <version>0.1.3</version>
     </dependency>
 </dependencies>
 ```
 
-## Runtime loading (`api` vs. shading)
+## Runtime Loading (`api` vs. Shading)
 
-Paper and Velocity plugins built with `mc.xalitoria.minecraft` download `api(...)` dependencies into `libraries/` at startup instead of shading them into the plugin jar:
+"Shading" means copying a library's files directly inside your plugin jar. That makes plugin jars much bigger.
 
-| Configuration | Behavior | Use for |
+When you build with `mc.xalitoria.minecraft`, the plugin keeps `api(...)` libraries out of your jar. Instead, the server downloads them into its `libraries/` folder when your plugin starts:
+
+| Configuration | What Happens | Use For |
 |---|---|---|
-| `api(...)` | Written to the plugin's runtime library list and downloaded into `libraries/` on startup; omitted from the shaded jar. | Published Maven artifacts (`util:paper`, `util:velocity`, `database`, `redis`, `link`, `color`). |
-| `implementation(...)` | Shaded into the plugin jar. | Local project modules (such as `:common`) or libraries that must be bundled. |
-| `compileOnly(...)` | Compile classpath only; neither downloaded nor shaded. | Platform APIs (`paper-api`, `velocity-api`), optional hooks, and `util:common` inside a shared `:common` submodule. |
+| `api(...)` | Listed in your plugin's runtime library list and downloaded into `libraries/` on startup. Not copied into the shaded jar. | Published Maven libraries (`util:paper`, `util:velocity`, `util:common`, `util:strings`, `util:database`, `util:redis`, `util:link`, `util:color`). |
+| `implementation(...)` | Shaded (bundled) inside your plugin jar. | Local project modules (like `:common`) or libraries you want inside your jar. |
+| `compileOnly(...)` | Used only while compiling. Never downloaded or shaded. | Server APIs (`paper-api`, `velocity-api`), optional plugin hooks, and `util:common` inside a shared `:common` submodule. |
 
 > [!TIP]
-> Without `mc.xalitoria.minecraft`, either register `com.xalitoria.util:paper` and `https://maven.xali.host/releases` in your Paper `PluginLoader`, or switch `api(...)` to `implementation(...)` and shade it.
+> Not using `mc.xalitoria.minecraft`? Either register `com.xalitoria.util:paper` and `https://maven.xali.host/releases` in your own Paper `PluginLoader`, or use `implementation(...)` and shade it with Shadow.
 
-## Building locally
+## Building Locally
 
-1. Clone the repository and run all unit tests:
+1. Clone the repo and run all unit tests:
 
-```console
-user $ git clone https://github.com/Xalitoria/xali-util.git
-user $ cd xali-util
-user $ ./gradlew test
-```
+   ```bash
+   git clone https://github.com/Xalitoria/xali-util.git
+   cd xali-util
+   ./gradlew test
+   ```
 
-2. Install unpublished jars into the local Maven repository (`~/.m2`) to test against another local project:
+2. Install unpublished jars into your local Maven cache (`~/.m2`) so another local project can use them:
 
-```console
-user $ ./gradlew publishToMavenLocal
-```
+   ```bash
+   ./gradlew publishToMavenLocal
+   ```
 
 > [!NOTE]
-> Downstream builds resolve published releases from `https://maven.xali.host/releases` and fall back to `mavenLocal()` when configured.
+> Downstream builds fetch published releases from `https://maven.xali.host/releases` and check `mavenLocal()` when configured.
 
-## Publishing order
+## Publishing Order
 
-Downstream POM files pin the exact versions they were built against. Publish in dependency order:
+Each published library's POM file pins the exact versions it was built with. Always publish from the bottom up so every library finds the versions it depends on:
 
-1. `color` (`com.xalitoria:color`) — no Xali dependencies.
-2. `common` (`com.xalitoria.util:common`) — depends on `color`.
-3. `paper`, `velocity`, `database` — depend on `common`.
-4. `link` and `redis` — no Xali dependencies; publish in any order.
+1. `color` (`com.xalitoria.util:color`) — no Xali dependencies.
+2. `strings` (`com.xalitoria.util:strings`) — depends on `color`.
+3. `common` (`com.xalitoria.util:common`) — depends on `strings`.
+4. `paper`, `velocity`, `database` — depend on `common`.
+5. `link` and `redis` — no Xali dependencies; publish in any order.
 
-```console
-user $ ./gradlew :color:publish :common:publish :paper:publish :velocity:publish :link:publish :database:publish :redis:publish
+```bash
+./gradlew :color:publish :strings:publish :common:publish :paper:publish :velocity:publish :link:publish :database:publish :redis:publish
 ```
 
-Credentials are read from `MAVEN_USER` and `MAVEN_TOKEN` (environment variables) or `maven.user` and `maven.token` (Gradle properties).
+Publishing reads credentials from `MAVEN_USER` and `MAVEN_TOKEN` (environment variables) or `maven.user` and `maven.token` (Gradle properties).
 
 > [!WARNING]
-> `https://maven.xali.host/releases` allows overwrites, and Minecraft servers cache downloaded jars under `libraries/`. Never overwrite a published version — bump the version in `build.gradle.kts`, publish the new release, and update your version catalog.
+> `https://maven.xali.host/releases` allows overwrites, and Minecraft servers cache downloaded jars in `libraries/`. Never overwrite an already-published version. Bump the version in `build.gradle.kts`, publish the new release, and update your version catalog.
 
-## See also
+## See Also
 
-- [Messages and Colors](Messages-and-Colors) — messaging helpers, `SafeFiller`, and `com.xalitoria.util.color`.
-- [Public API](Public-API) — copy-pasteable cookbook for all seven libraries.
+- [Messages and Colors](Messages-and-Colors) — messaging helpers, `util:strings`, `SafeFiller`, and `com.xalitoria.util.color`.
+- [Public API](Public-API) — copy-and-paste Kotlin recipes for all eight libraries (plus Java examples for key shared APIs).
