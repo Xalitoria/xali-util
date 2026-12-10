@@ -1,10 +1,10 @@
 # Config and Data
 
-XaliUtil standardizes configuration loading, duration parsing, SQL database pooling, Redis state sync, non-blocking offline caching, and time-windowed leaderboards across all Xali plugins.
+XaliUtil provides shared utilities for YAML configuration, duration parsing, SQL connection pooling, Redis synchronization, non-blocking offline caches, and time-windowed leaderboards.
 
-## YAML configuration (`YamlFile<T>` and `ConfigErrors`)
+## YAML configuration (`YamlFile` and `ConfigErrors`)
 
-`YamlFile<T>` (`com.xalitoria.util.config`, in `util:common`) reads and writes `@Serializable` configuration classes via **kaml** with `strictMode = false` (unknown keys are ignored so existing admin configs continue working across upgrades) and `encodeDefaults = true`.
+`YamlFile<T>` (`com.xalitoria.util.config`, in `util:common`) loads and saves `@Serializable` data classes via **kaml** with `strictMode = false` (unknown keys are ignored across upgrades) and `encodeDefaults = true`.
 
 ```kotlin
 import com.charleskorn.kaml.YamlComment
@@ -31,7 +31,7 @@ data class MainConfig(
 
 val configFile = YamlFile(dataPath.resolve("config.yml"), MainConfig.serializer(), ::MainConfig)
 
-// Startup load: backs up a malformed/incompatible file to config.yml.bak (never overwriting older backups)
+// 1. Startup: backs up a broken config to config.yml.bak and writes clean defaults
 configFile.loadOrBackup(
     validate = { cfg -> parseDuration("cache-ttl", cfg.cacheTtl) },
     onBackup = { bak, err ->
@@ -39,7 +39,7 @@ configFile.loadOrBackup(
     },
 )
 
-// Reload command: strict load keeps previous configFile.data intact on failure
+// 2. Reload command: strict load keeps previous configFile.data intact on failure
 try {
     configFile.loadValidated(validate = { cfg -> parseDuration("cache-ttl", cfg.cacheTtl) })
 } catch (e: ConfigLoadException) {
@@ -51,19 +51,19 @@ try {
 
 | Member | Behavior |
 |---|---|
-| `file: Path` | Backing file path. |
+| `file: Path` | Backing file path on disk. |
 | `@Volatile data: T` | Current immutable configuration snapshot. |
-| `load(copyDefaultFromResources = {})` | Writes defaults if the file is missing; parses into `data` or throws `ConfigLoadException` leaving `data` unchanged. |
-| `loadValidated(validate, copyDefaultFromResources = {})` | Same as `load`, running `validate(decoded)` before swapping `data`. |
-| `loadOrBackup(copyDefaultFromResources = {}, validate = {}, onBackup = { _, _ -> }): Path?` | On a broken/incompatible config (`SerializationException`, `IllegalArgumentException`, `MalformedInputException`), moves the file to `<name>.bak` (or `.bak.1`, `.bak.2`, ...), writes fresh defaults, invokes `onBackup`, and returns the backup `Path` (or `null` when clean). |
+| `load(copyDefaultFromResources = {})` | Writes defaults if missing; parses into `data` or throws `ConfigLoadException` leaving `data` unchanged. |
+| `loadValidated(validate, copyDefaultFromResources = {})` | Runs `validate(decoded)` before replacing `data`. |
+| `loadOrBackup(copyDefaultFromResources = {}, validate = {}, onBackup = { _, _ -> }): Path?` | Moves broken/incompatible files (`SerializationException`, `IllegalArgumentException`, `MalformedInputException`) to `<name>.bak` (or `.bak.1`, `.bak.2`, ...), writes defaults, calls `onBackup`, and returns the backup `Path` (or `null` when clean). |
 | `save(value: T = this.data)` | Atomically serializes `value` via a temp file + `ATOMIC_MOVE` (falling back to `REPLACE_EXISTING`) and updates `data`. |
 
 > [!WARNING]
-> **Never call `save()` after `load()`.** `load()` already writes a missing file with defaults. Once a file exists on disk, it belongs to the server administrator (including custom comments and formatting) — only an explicit admin write command or `loadOrBackup` recovery should rewrite it. Always give newly added settings sensible defaults.
+> Never call `save()` after `load()`. `load()` already writes a missing file with defaults. Once on disk, the file belongs to the server administrator (including comments); only an explicit admin write command or `loadOrBackup` recovery should overwrite it. Give every new config field a sensible default.
 
-### Formatting config errors (`ConfigErrors`)
+### Readable config errors (`ConfigErrors`)
 
-`ConfigErrors` converts kaml, SnakeYAML, serialization, UTF-8, and I/O errors into single-line summaries (`summary`) and caret-annotated source snippets (`details`):
+`ConfigErrors` formats kaml, SnakeYAML, serialization, UTF-8, and I/O exceptions into a one-line `summary` and a caret-annotated `details` snippet:
 
 ```text
 config.yml (line 14, col 9) at 'database.mysql.port': expected a whole number, got 'abc'
@@ -71,25 +71,33 @@ config.yml (line 14, col 9) at 'database.mysql.port': expected a whole number, g
      |         ^
 ```
 
-Use `Logger.logConfigError(...)` (available for `java.util.logging.Logger` in `util:common` and `org.slf4j.Logger` in `util:velocity`) to log the formatted report while omitting stack traces unless `debug = true`.
+Use `Logger.logConfigError(...)` (`java.util.logging.Logger` in `util:common`, `org.slf4j.Logger` in `util:velocity`) to log the report without stack traces unless `debug = true`.
 
 ## Durations, ticks, collections, and core serializers
 
-### `com.xalitoria.util.kotlin` (`util:common`)
+### `com.xalitoria.util.kotlin`
 
-- **`parseDuration(key: String, text: String): kotlin.time.Duration`**: Parses human durations such as `30s`, `5m`, `2h`, `1d`, or `1h 30m`. Rejects non-finite and negative durations with an `IllegalArgumentException` naming `key`.
-- **`ticks(interval: () -> Long): Flow<Unit>`**: Emits `Unit` every `interval()` milliseconds (clamped to `>= 1L`), re-reading `interval` on every cycle so reloaded config intervals take effect immediately.
-- **`MutableCollection<T>.toggle(element: T, state: Boolean? = null): Boolean`**: Adds `element` if absent (`true`), removes all copies (`false`), or flips (`null`), returning the resulting state.
-- **`String.matchesQuery(query: String): Boolean`** & **`Collection<T>.stringFilter(query)`**: Case-insensitive tab-completion filter — prefix match for 1-character queries, substring match for longer queries.
+- **`parseDuration(key: String, text: String): kotlin.time.Duration`**: Parses human durations (`30s`, `5m`, `2h`, `1d`, `1h 30m`). Rejects negative or non-finite values with an `IllegalArgumentException` naming `key`.
+- **`ticks(interval: () -> Long): Flow<Unit>`**: Emits `Unit` every `interval()` milliseconds (clamped to `>= 1L`), re-reading `interval` on every cycle so reloaded config values take effect immediately.
+- **`MutableCollection<T>.toggle(element: T, state: Boolean? = null): Boolean`**: Adds `element` if absent (`true`), removes all copies (`false`), or flips (`null`), returning the new state.
+- **`String.matchesQuery(query: String): Boolean`** & **`Collection<T>.stringFilter(query)`**: Case-insensitive tab-completion filter — prefix match for 1-character queries, substring match for 2+ characters.
 
-### `com.xalitoria.util.serial` (`util:common`)
+```kotlin
+import com.xalitoria.util.kotlin.parseDuration
+import com.xalitoria.util.kotlin.stringFilter
+
+val ttl = parseDuration("cache-ttl", "1h 30m")                           // 1h 30m
+val hits = listOf("survival", "skyblock", "lobby").stringFilter("sky")   // ["skyblock"]
+```
+
+### `com.xalitoria.util.serial`
 
 - **`BigDecimalSerializer`**, **`XBigDecimal`** (`@Serializable(BigDecimalSerializer::class) BigDecimal`), and **`String.toBigDecimalOrNull()`**.
 - **`UuidSerializer`**, **`UniqueId`** (`@Serializable(UuidSerializer::class) UUID`), and **`String.toUuidOrNull()`**.
 
-## Databases (`DatabaseConfig` + `util/database`)
+## SQL databases (`DatabaseConfig` and `util/database`)
 
-`DatabaseConfig` lives in `util:common` (`com.xalitoria.util.config`), while connection pooling, Exposed wiring, migrations, and suspending transactions live in `com.xalitoria:database` (`com.xalitoria.util.database`, Java 17).
+`DatabaseConfig` lives in `util:common` (`com.xalitoria.util.config`). Connection pooling, Exposed setup, schema migration, and suspending transactions live in `com.xalitoria:database` (`com.xalitoria.util.database`, Java 17).
 
 ```kotlin
 import com.xalitoria.util.config.DatabaseConfig
@@ -97,10 +105,10 @@ import com.xalitoria.util.database.Databases
 import com.xalitoria.util.database.inTransaction
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
-// 1. Validate and store the table prefix BEFORE any Exposed Table object initializes!
+// 1. Validate and store the table prefix BEFORE any Exposed Table initializes
 val prefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
 
-// 2. Open the HikariCP pool (connects immediately; fails plugin enable if DB is down)
+// 2. Open the HikariCP pool (connects immediately; fails startup if DB is down)
 val dataSource = Databases.openPool(
     poolName = "XaliExample-DB",
     dataFolder = plugin.dataFolder,
@@ -119,8 +127,8 @@ Databases.migrate(database, AccountTable, BalanceTable) { sql ->
     logger.fine("Schema statement: $sql")
 }
 
-// 5. Run suspending transactions on Dispatchers.IO
-val count = database.inTransaction {
+// 5. Run suspending transactions on Dispatchers.IO (nested calls join the active transaction)
+val count: Long = database.inTransaction {
     BalanceTable.selectAll().count()
 }
 ```
@@ -129,32 +137,30 @@ val count = database.inTransaction {
 
 | Type (`database.type`) | Driver | Pool & Connection Details |
 |---|---|---|
-| `sqlite` | `org.sqlite.JDBC` | Single connection (`maximumPoolSize = 1`, SQLite has one writer). Automatically executes `PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY` on every connection. |
+| `sqlite` | `org.sqlite.JDBC` | Single connection (`maximumPoolSize = 1`). Runs `PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY` on every connection. |
 | `mariadb` | `org.mariadb.jdbc.Driver` | `pool-size` connections (at least `minimumRemotePool`), `keepaliveTime = 300_000`, `connectionTimeout = 10_000`, `sslMode=verify-full` or `disable`. |
 | `mysql` | `com.mysql.cj.jdbc.Driver` | Same pool settings as MariaDB plus `useSSL`, server-side prepared statement caching (`cachePrepStmts`, `prepStmtCacheSize=250`, `prepStmtCacheSqlLimit=2048`, `useServerPrepStmts`), and `rewriteBatchedStatements=true`. |
 
 > [!WARNING]
-> Always use `type: mariadb` for MariaDB servers. MySQL Connector/J queries `INFORMATION_SCHEMA` metadata columns that MariaDB 11 does not expose and fails during startup.
+> Use `type: mariadb` for MariaDB servers. MySQL Connector/J queries `INFORMATION_SCHEMA` metadata columns that MariaDB 11 does not expose and fails during startup.
 
 > [!NOTE]
-> If your plugin needs extra settings inside the `database:` block, implement `DatabaseSettings` instead of nesting `DatabaseConfig` so `Databases.openPool` still works directly.
+> If a plugin adds extra settings to the `database:` section, implement `DatabaseSettings` instead of nesting `DatabaseConfig` so `Databases.openPool` still accepts it directly.
 
 ## Redis (`util/redis`)
 
-`com.xalitoria:redis` (`com.xalitoria.util.redis`, Java 17) is a standalone Jedis library with no dependency on `util:common`, making it easy to use on Velocity proxies as well as Paper servers. Use it when state must sync even to servers with zero players online (unlike plugin channels via `util/link`, which require an online player).
+`com.xalitoria:redis` (`com.xalitoria.util.redis`, Java 17) is a standalone Jedis library with no dependency on `util:common`. Use it when state must sync to servers with zero players online (plugin channels via `util/link` require an online player).
 
 | Type | Responsibility |
 |---|---|
-| `RedisConfig` | `@Serializable` config section (`enable`, `host`, `port`, `username`, `password`, `ssl`, `prefix`), plus log-safe `address` and `login` properties. |
-| `RedisLog` | Logging adapter interface (`info`, `warn`, `debug`) keeping `util/redis` independent of JUL/SLF4J. |
-| `RedisLink` | `AutoCloseable` managed dual-connection client: one dedicated `Jedis` subscriber thread and one `RedisClient` (`commands`, `null` while disconnected). Reconnects with exponential backoff (`1s`, `2s`, `4s`, ... capped at `30s`), logs outages once at `warn` (and retries at `debug`), detects `WRONGPASS`/`NOAUTH` auth errors, and fires `Listener.connected()` only **after** all channels are subscribed. |
-| `VersionedHash` | Redis hash + pub/sub change channel where the newest write wins atomically via cached Lua scripts (`EVALSHA` with `EVAL` fallback) using Redis's own `TIME` clock. Senders pass only `age` (ms ago on their own clock), preventing clock-skew bugs across servers. |
+| `RedisConfig` | `@Serializable` config section (`enable`, `host`, `port`, `username`, `password`, `ssl`, `prefix`) with log-safe `address` and `login` properties. |
+| `RedisLog` | Logging adapter (`info`, `warn`, `debug`) keeping `redis` independent of JUL and SLF4J. |
+| `RedisLink` | `AutoCloseable` dual-connection client: one dedicated `Jedis` subscriber thread and one `RedisClient` (`commands`, `null` while disconnected). Reconnects with exponential backoff (`1s`, `2s`, `4s`, ... capped at `30s`), logs outages once at `warn` (retries at `debug`), detects `WRONGPASS`/`NOAUTH` auth errors, and fires `Listener.connected()` only **after** all channels are subscribed. |
+| `VersionedHash` | Redis hash + pub/sub channel where the newest write wins atomically via cached Lua scripts (`EVALSHA` with `EVAL` fallback) using Redis's `TIME` clock. Senders pass only `age` (ms ago on their clock), avoiding clock-skew issues. |
 
 ```kotlin
 import com.xalitoria.util.redis.Assigned
-import com.xalitoria.util.redis.RedisConfig
 import com.xalitoria.util.redis.RedisLink
-import com.xalitoria.util.redis.RedisLog
 import com.xalitoria.util.redis.Versioned
 import com.xalitoria.util.redis.VersionedHash
 
@@ -170,34 +176,34 @@ val link = RedisLink(
     threadName = "xaliexample-redis",
     whenDown = "changes stay local until Redis is back",
     listener = object : RedisLink.Listener {
-        override fun connected() = pullAll()
+        override fun connected() = pullAll()                         // all channels subscribed; safe to sync
         override fun message(channel: String, message: String) = pullOne(key = message)
     },
 )
 link.start()
 
-// Writing a versioned value (null deletes the key using an empty tombstone):
-val client = link.commands ?: return
+// Write a versioned entry (pass value = null to delete with a tombstone):
+val client = link.commands ?: return                                 // null while connecting or offline
 when (val result = shared.assign(client, key = "welcome", age = 0L, value = payload)) {
-    is Assigned.Taken -> saveLocalTimestamp(result.modified)
-    is Assigned.Newer -> applyRemote(result.held)
+    is Assigned.Taken -> saveLocalTimestamp(result.modified)         // local write won
+    is Assigned.Newer -> applyRemote(result.held)                    // remote server had a newer write
 }
 
-// Re-seeding Redis after a flush using locally known Versioned entries:
+// Re-seed Redis after a flush using locally known entries:
 shared.restore(client, Versioned(key = "welcome", modified = knownModified, value = payload))
 ```
 
 > [!NOTE]
-> `VersionedHash` stores each field as `<modified>|<value>`, with nothing after `|` representing a removal tombstone (so stale servers cannot resurrect a deleted key). Because `""` is reserved for tombstones, `value` cannot be an empty string — pass `null` to delete a key.
+> `VersionedHash` stores each field as `<modified>|<value>`. An empty value after `|` marks a deletion tombstone so stale servers cannot restore deleted keys. Because `""` is reserved, passing `value = ""` throws `IllegalArgumentException` — pass `value = null` to delete a key.
 
-## Non-blocking offline cache (`OfflineCache<K, T>`)
+## Non-blocking offline cache (`OfflineCache`)
 
-`OfflineCache<K, T>` (`com.xalitoria.util.cache`, in `util:common`) keeps database-backed values in memory for hot synchronous callers (such as PlaceholderAPI expansions on a Folia region thread) that must never block on I/O.
+`OfflineCache<K, T>` (`com.xalitoria.util.cache`, in `util:common`) keeps database values in memory for synchronous callers (such as PlaceholderAPI expansions on a Folia region thread) that must not block on I/O.
 
 - The first `get(key)` starts an async `load(key)` coroutine and returns `null`.
-- Subsequent `get(key)` calls return an immutable `OfflineCache.Read<T>(value, at)` immediately (`value == null` represents a cached "no row"). Once `now - read.at > maxAge()`, `get` returns the stale value while triggering a single background refresh.
-- Local writes via `put(key, value)`, `invalidate(key)`, `invalidateAll()`, `forget(key)`, or `clear()` increment slot versions/epochs so in-flight background reads cannot overwrite newer state.
-- Call `sweep(keep = { it in onlineUuids })` on a periodic timer to evict entries idle for `OfflineCache.IDLE_MINUTES` (`10` minutes). The cache also enforces `maxEntries` (default `10_000`).
+- Later `get(key)` calls return an immutable `OfflineCache.Read<T>(value, at)` immediately (`value == null` caches a missing row). When `now - read.at > maxAge()`, `get` returns the stale value and starts one background refresh.
+- Local updates via `put(key, value)`, `invalidate(key)`, `invalidateAll()`, `forget(key)`, or `clear()` increment slot versions/epochs so in-flight loads never overwrite newer data.
+- Call `sweep(keep = { it in onlineUuids })` periodically to evict entries idle for `OfflineCache.IDLE_MINUTES` (`10` minutes). Size is capped at `maxEntries` (default `10_000`).
 
 ```kotlin
 import com.xalitoria.util.cache.OfflineCache
@@ -211,7 +217,7 @@ val cache = OfflineCache<UUID, Long>(
 )
 
 // Safe to call synchronously on a region thread:
-val seconds = cache.get(player.uniqueId)?.value ?: 0L
+val seconds = cache.get(player.uniqueId)?.value ?: 0L // 0L on first miss, cached value thereafter
 
 // Immediate local update:
 cache.put(player.uniqueId, newSeconds)
@@ -219,10 +225,10 @@ cache.put(player.uniqueId, newSeconds)
 
 ## Leaderboard periods (`Period`, `PeriodClock`, `Window`, `Snapshot`)
 
-`com.xalitoria.util.time` (`util:common`) computes consistent time windows for event-timestamped leaderboards so boards never rely on destructive counter resets:
+`com.xalitoria.util.time` (`util:common`) computes `[from, until)` epoch-millisecond windows for timestamped leaderboard rows so rankings never rely on counter resets:
 
-- **Calendar `Period`s**: `DAY` (`day`), `WEEK` (`week`), `MONTH` (`month`), `YEAR` (`year`) — DST-aware calendar boundaries in the configured `ZoneId` and `DayOfWeek`.
-- **Rolling `Period`s**: `ROLLING_DAY` (`rolling_day`, 24h), `ROLLING_WEEK` (`rolling_week`, 7d), `ROLLING_MONTH` (`rolling_month`, 30d), `ROLLING_YEAR` (`rolling_year`, 365d).
+- **Calendar**: `DAY` (`day`), `WEEK` (`week`), `MONTH` (`month`), `YEAR` (`year`) — DST-aware calendar boundaries in the configured `ZoneId` and `DayOfWeek`.
+- **Rolling**: `ROLLING_DAY` (`rolling_day`, 24h), `ROLLING_WEEK` (`rolling_week`, 7d), `ROLLING_MONTH` (`rolling_month`, 30d), `ROLLING_YEAR` (`rolling_year`, 365d).
 - **All-time**: `ALL` (`all`).
 
 ```kotlin
@@ -230,14 +236,14 @@ import com.xalitoria.util.time.Period
 import com.xalitoria.util.time.PeriodClock
 import com.xalitoria.util.time.Snapshot
 
-// Empty timeZone uses ZoneId.systemDefault(); invalid values throw IllegalArgumentException naming the key
+// Empty timeZone uses ZoneId.systemDefault(); invalid values throw IllegalArgumentException naming key
 val clock = PeriodClock.of(config.timeZone, config.weekStartsOn, key = "leaderboard")
-val window = clock.window(Period.WEEK) // [from, until) in epoch milliseconds
+val window = clock.window(Period.WEEK) // [from, until) in epoch ms (e.g. Mon 00:00 -> next Mon 00:00)
 
-// Query timestamped rows within the window:
+// Query rows in window:
 // Table.selectAll().where { (Table.at greaterEq window.from) and (Table.at less window.until) }
 
-// Parse placeholder suffixes like "rolling_week_3_name":
+// Parse placeholder suffixes:
 val split = Period.split("rolling_week_3_name") // Period.Split(ROLLING_WEEK, "3_name")
 
 // Guard an in-memory cached board across calendar midnight rollovers:
@@ -247,5 +253,5 @@ val currentEntries = snapshot.at() // empty once window.isOver(now), until refre
 
 ## See also
 
-- [Platform and Scheduling](Platform-and-Scheduling) — running database callbacks safely back on Paper/Folia entity or region threads.
-- [Troubleshooting](Troubleshooting) — SQLite foreign keys, MariaDB driver issues, `YamlFile` backups, and Redis outages.
+- [Platform and Scheduling](Platform-and-Scheduling#paper-and-folia-scheduling-comxalitoriautilbukkit) — returning from database work to Paper/Folia entity or region threads.
+- [Troubleshooting](Troubleshooting) — Problem/Fix entries for SQLite, MariaDB, `YamlFile`, and Redis.

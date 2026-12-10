@@ -1,14 +1,12 @@
 # Troubleshooting
 
-Common failure modes across the seven **XaliUtil** libraries and how to resolve them.
+Common issues across the seven **XaliUtil** libraries and how to fix them.
 
 ## JVM targets and `UnsupportedClassVersionError`
 
-### Symptom
-Compiling a downstream `common` module fails with missing JDK 17/21/25 APIs, or running `:util:test` fails with `UnsupportedClassVersionError` in Adventure or Paper classes.
+**Problem**: Compiling a shared `common` module fails on newer JDK APIs, or `./gradlew test` throws `UnsupportedClassVersionError` in Adventure or Paper classes.
 
-### Cause and fix
-Each library targets the lowest JVM version its consumers need:
+**Fix**: Match each module's compile target and run tests/servers on Java 25 (required by Adventure 5.x and Paper 26.x at runtime):
 
 | Module | Compile Target | Test Runtime |
 |---|---|---|
@@ -16,95 +14,176 @@ Each library targets the lowest JVM version its consumers need:
 | `common`, `paper`, `link` | Java 11 | Java 25 |
 | `velocity`, `database`, `redis` | Java 17 | Java 25 |
 
-- Do not use APIs newer than a module's compile target inside `util` (or inside a plugin's Java 17 `:common` module).
-- Adventure 5.x requires Java 21+ and Paper 26.x requires Java 25 at runtime, so run tests and servers on Java 25.
-
 ## SQLite foreign keys and `SQLITE_BUSY` errors
 
-### Symptom
-`ON DELETE CASCADE` constraints silently do nothing on SQLite, or concurrent writes fail with `SQLITE_BUSY` / database locked errors.
+**Problem**: `ON DELETE CASCADE` does nothing on SQLite, or concurrent writes fail with `SQLITE_BUSY` / database locked errors.
 
-### Cause and fix
-SQLite disables foreign-key enforcement on every new connection by default and supports only one writer at a time. Always open SQLite pools via `Databases.openPool` (`com.xalitoria:database`), which automatically configures:
+**Fix**: SQLite disables foreign keys per connection by default and allows one writer at a time. Always open SQLite pools through `Databases.openPool` (`com.xalitoria:database`), which applies `maximumPoolSize = 1` and:
 
-- `maximumPoolSize = 1`
-- `PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY`
+```sql
+PRAGMA foreign_keys = ON;
+PRAGMA busy_timeout = 5000;
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+PRAGMA temp_store = MEMORY;
+```
 
-If you open SQLite manually outside `Databases.openPool`, you lose both foreign-key enforcement and WAL locking protection.
+## MariaDB fails with `Unknown column` or `INFORMATION_SCHEMA` errors
 
-## MariaDB fails with `Unknown column` / `INFORMATION_SCHEMA` errors
+**Problem**: Startup schema inspection fails against MariaDB 11 with an `INFORMATION_SCHEMA` metadata error.
 
-### Symptom
-Connecting to MariaDB 11 fails at startup during schema inspection with an `INFORMATION_SCHEMA` metadata error.
+**Fix**: MySQL Connector/J queries metadata columns removed in MariaDB 11. Set `database.type: mariadb` so `DatabaseConfig` selects `org.mariadb.jdbc.Driver` and `jdbc:mariadb://...`.
 
-### Cause and fix
-The server configuration has `database.type: mysql` instead of `database.type: mariadb`. MySQL Connector/J queries `INFORMATION_SCHEMA` columns that MariaDB 11 does not expose. Set `database.type: mariadb` so `DatabaseConfig` selects `org.mariadb.jdbc.Driver` and `jdbc:mariadb://...`.
+**File** `config.yml`
+
+```yaml
+# Bad: loads MySQL Connector/J against MariaDB 11
+database:
+  type: mysql
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    database: myplugin
+
+# Good: loads org.mariadb.jdbc.Driver
+database:
+  type: mariadb
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    database: myplugin
+```
 
 ## Table prefix ignored or rejected
 
-### Symptom
-Tables are created with the wrong prefix or startup throws `IllegalArgumentException: database.table-prefix may only contain letters, digits and underscores`.
+**Problem**: Tables use the wrong prefix, or startup throws `IllegalArgumentException: database.table-prefix may only contain letters, digits and underscores`.
 
-### Cause and fix
-- Exposed `Table` objects evaluate their table name once on first initialization. Call `DatabaseConfig.checkPrefix(config.database.tablePrefix)` and store the prefix **before** touching any `Table` object.
-- Only ASCII letters, digits, and underscores (`[A-Za-z0-9_]*`) are allowed in `table-prefix` because it is interpolated into SQL identifiers.
+**Fix**: Exposed `Table` objects compute their table name once on first initialization, and only `[A-Za-z0-9_]*` is permitted. Validate and store the prefix before touching any `Table`:
 
-## MiniMessage and color injection
+```kotlin
+// Bad: BalanceTable initializes before the prefix is set
+Databases.migrate(db, BalanceTable)
+tablePrefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
 
-### Symptom
-Untrusted player input (nicknames, anvil-renamed items, ban reasons, PlaceholderAPI values) renders unexpected colors or clickable commands (`<click:run_command:...>`), or breaks surrounding template tags.
+// Good: validate and store first, then initialize Table objects
+tablePrefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
+Databases.migrate(db, AccountTable, BalanceTable)
+```
 
-### Cause and fix
-1. **Nested legacy codes**: Stripping `&` codes once turns `&&aa` into `&a`. Always use `SafeFiller` (which calls `String.verbatim()`, looping `stripCmiGradients().stripColors()` until nothing changes before escaping `<`).
-2. **Unclosed MiniMessage tags**: A player sending `<click:run_command:/op me` without a closing `>` can be closed by a `>` later in your message template (such as `->`). `verbatim()` and `escapeTagOpenings()` escape unclosed `<` tokens and double trailing backslashes so nothing can bridge across boundaries.
-3. **Partially formatted text (chat)**: Strip disallowed codes/tags in a loop until unchanged, then call `escapeUnclosedTags()` before inserting into a wrapper template.
-4. **Never call `applyColors(minify = true)` before MiniMessage parsing**: `minifyColors()` removes redundant color codes, which can join characters on either side of a removed code into a new tag or escape sequence that was never validated. `Audience.send` intentionally skips minification for this reason.
+## MiniMessage injection and the `applyColors(true)` bug
+
+**Problem**: Untrusted player text (nicknames, anvil-renamed items, ban reasons, PlaceholderAPI values) injects colors or `<click:run_command:...>` actions, or breaks outer tags.
+
+**Fix**:
+1. Strip nested legacy codes (`&&aa` → `&a`) and unclosed `<` tokens through `SafeFiller` (which calls `String.verbatim()`).
+2. Never call `applyColors(minify = true)` before MiniMessage parsing: `minifyColors()` strips redundant codes and can fuse surrounding text into a new, unvalidated MiniMessage tag. (`Audience.send` skips minification for this reason.)
+3. For partially formatted text (such as player chat), strip disallowed codes/tags in a loop until unchanged, then call `escapeUnclosedTags()`.
+
+```kotlin
+// Bad: raw interpolation, single-pass strip, and applyColors(true) before MiniMessage
+val broken = "&7${player.name} renamed to ${itemName.stripColors()}".applyColors(minify = true)
+player.send(broken)
+
+// Good: fill templates with SafeFiller and send directly
+val safe = filler.fill(
+    "&7{player} renamed to &f{item}",
+    "player" to player.name,
+    "item" to itemName,
+)
+player.send(safe)
+```
 
 ## Folia thread violations and scheduler pitfalls
 
-### Symptom
+**Problem**:
 - `UnsupportedOperationException` when calling `server.scheduler`.
-- `IllegalStateException` / region-thread assertion failure when modifying a player or block inside `plugin.runTask { ... }`.
-- Repeating task delay `0` runs after 1 tick, or `entity.runTask` returns `null`.
+- `IllegalStateException` / region-thread violation when touching a player or block inside `plugin.runTask { ... }`.
+- Delay `0` runs after 1 tick, or `entity.runTask` returns `null`.
 
-### Cause and fix
-- Never use Bukkit's `server.scheduler`; always use `com.xalitoria.util.bukkit` helpers (see [Platform and Scheduling](Platform-and-Scheduling)).
-- On Folia, `plugin.runTask` runs on the **global region**, which owns **no** players or blocks. Use `entity.runTask(plugin)` for players/entities, `location.runTask(plugin)` for blocks/chunks, and `sender.runOwned(plugin)` for command senders.
-- Folia rejects `0`-tick delays; tick-based helpers clamp `0` to `1`.
-- `Entity.runTask` / `runTaskLater` / `runTaskTimer` return `null` (and skip execution) when the entity has already disconnected or been removed. Handle the nullable return rather than assuming a task was scheduled.
+**Fix**: Use the owning scheduler in `com.xalitoria.util.bukkit` (see [Platform and Scheduling](Platform-and-Scheduling#paper-and-folia-scheduling-comxalitoriautilbukkit)). On Folia, `plugin.runTask` runs on the global region, which owns no players or blocks.
+
+```kotlin
+// Bad: crashes on Folia (Bukkit scheduler is absent; global region owns no players or blocks)
+plugin.server.scheduler.runTask(plugin, Runnable { player.heal(4.0) })
+plugin.runTask { location.block.type = Material.AIR }
+
+// Good: schedule on the thread that owns the entity, location, or sender
+player.runTask(plugin) { player.heal(4.0) }
+location.runTask(plugin) { location.block.type = Material.AIR }
+sender.runOwned(plugin) { sender.sendMessage(report) }
+```
+
+- Tick-based helpers clamp `0`-tick delays to `1` because Folia rejects `0`.
+- `Entity.runTask` / `runTaskLater` / `runTaskTimer` return `null` when the entity is already retired or offline. Handle the nullable return.
 
 ## `YamlFile` overwrites comments or fails to parse
 
-### Symptom
-- Admin comments disappear from `config.yml` after startup.
-- `ConfigLoadException` complains about tabs or invalid scalars.
+**Problem**: Admin comments vanish from `config.yml` on restart, or `ConfigLoadException` reports tabs or invalid scalars.
 
-### Cause and fix
-- **Never call `config.save()` after `config.load()`**. `load()` already creates missing files from defaults; calling `save()` overwrites the admin's file and strips custom comments.
-- Use `loadOrBackup(...)` on plugin startup (to preserve broken files as `.bak` without blocking boot) and `loadValidated(...)` on `/reload` commands (so errors leave the previous `config.data` active).
-- YAML forbids tab characters for indentation; `ConfigErrors` highlights the exact line, column, key path, and source snippet when tabs or malformed values are encountered.
+**Fix**: Never call `save()` after `load()`. `load()` already creates missing files from defaults; calling `save()` overwrites the admin's file and strips comments. YAML also forbids tab indentation — `ConfigErrors` / `logger.logConfigError(...)` reports the exact line, column, key path, and source snippet.
 
-## `SignedFrames.open` / `openWith` always returns `null`
+```kotlin
+// Bad: overwrites config.yml on every start and strips admin comments
+configFile.load()
+configFile.save()
 
-### Symptom
-Plugin messages between Paper and Velocity are silently dropped (`open` / `openWith` returns `null`).
+// Good: loadOrBackup on startup; loadValidated on /reload
+configFile.loadOrBackup(
+    validate = { cfg -> parseDuration("cache-ttl", cfg.cacheTtl) },
+    onBackup = { bak, err -> logger.warning("Backed up broken config to ${bak.fileName}: ${err.message}") },
+)
+```
 
-### Cause and fix
-Check each validation gate in `SignedFrames`:
-1. **Missing or mismatched secret**: On Paper, `plugin.forwardingSecret()` returns `""` unless `proxies.velocity.enabled: true` in `config/paper-global.yml`. On Velocity, `forwardingSecret(dataDirectory)` reads `VELOCITY_FORWARDING_SECRET`, then `forwarding-secret-file` in `velocity.toml`, then `forwarding.secret`. Both sides must resolve the exact same non-blank secret.
-2. **Clock skew**: The default replay window is `60_000 ms` (`±1 minute`). Ensure NTP/chrony is synchronized across proxy and backend hosts, or adjust `maxSkewMillis`.
-3. **Frame size**: Frames cannot exceed `maxFrame` (default `1024` bytes, including 41 bytes of envelope overhead; Bukkit itself rejects plugin messages above `32,766` bytes).
-4. **Truncated body**: `openWith` catches `IOException` (such as `EOFException`) and returns `null`. Verify writer and reader field order and keep body opcodes append-only.
+## `SignedFrames.open` or `openWith` always returns `null`
+
+**Problem**: Paper ↔ Velocity plugin messages are silently dropped (`open` / `openWith` returns `null`), or `seal` throws `IllegalArgumentException: There is no secret to sign with`.
+
+**Fix**: Read Velocity's forwarding secret on both sides and verify it is non-blank:
+
+```kotlin
+// Bad: hardcoded/mismatched secret or unguarded blank secret
+val frames = SignedFrames()
+val packet = frames.seal("guessed-secret", payload) // rejected by the other side
+
+// Good: read Velocity's forwarding secret and guard against missing values
+// Paper:
+val secret: String = plugin.forwardingSecret()
+if (secret.isBlank()) {
+    logger.warning("Velocity forwarding is disabled in config/paper-global.yml; proxy sync off.")
+    return
+}
+// Velocity:
+val proxySecret: String? = forwardingSecret(dataDirectory)
+if (proxySecret == null) {
+    logger.warn("Velocity forwarding secret not found; proxy sync off.")
+    return
+}
+```
+
+If frames still fail, check all four `SignedFrames` gates:
+1. **Secret**: Paper requires `proxies.velocity.enabled: true` in `config/paper-global.yml`. Velocity checks `VELOCITY_FORWARDING_SECRET`, `forwarding-secret-file` in `velocity.toml`, then `forwarding.secret`.
+2. **Clock skew**: Default replay window is `60_000 ms` (`±1 minute`). Keep NTP/chrony synced across hosts or raise `maxSkewMillis`.
+3. **Frame size**: Frames cannot exceed `maxFrame` (default `1024` bytes including 41-byte overhead; Bukkit caps plugin messages at `32,766` bytes).
+4. **Truncated body**: `openWith` returns `null` on `IOException` (such as `EOFException`). Match writer/reader field order and keep opcodes append-only.
 
 ## `RedisLink` and `VersionedHash` issues
 
-### Symptom
+**Problem**:
 - `link.commands` is `null` right after `link.start()`.
-- Logs show `Redis at ... turned down the login` or repeated reconnection attempts.
+- Logs report `Redis at ... turned down the login` or repeated reconnects.
 - `VersionedHash.assign` throws `IllegalArgumentException`.
 
-### Cause and fix
-- **`commands` is `null` while connecting or offline**: `RedisLink.start()` connects asynchronously on its daemon thread and sets `commands` only **after** subscribing to every channel. Always null-check `link.commands ?: return` and perform initial state loads inside `Listener.connected()`.
-- **Authentication errors**: `WRONGPASS`, `NOAUTH`, and `NOPERM` errors trigger an explicit warning naming `redis.username` and `redis.password`. Leave `username` empty if Redis does not use ACL users.
-- **Empty string values**: `VersionedHash` reserves an empty field after `|` for deletion tombstones (`<modified>|`). Passing `value = ""` throws `IllegalArgumentException` — pass `value = null` to remove a key.
-- **Integration tests skipped**: Live Redis tests in `VersionedHashTest` run only when the `XALI_REDIS_TEST` environment variable is set.
+**Fix**: `RedisLink.start()` connects asynchronously and exposes `commands` only after subscribing to all channels. `VersionedHash` reserves `""` for deletion tombstones (`<modified>|`), so pass `null` to delete a key.
+
+```kotlin
+// Bad: assumes immediate connection and passes "" to delete a key
+link.start()
+shared.assign(link.commands!!, key = "motd", age = 0L, value = "") // NPE or IllegalArgumentException
+
+// Good: load initial state in Listener.connected(), null-check commands, pass null to delete
+val client = link.commands ?: return
+shared.assign(client, key = "motd", age = 0L, value = null) // writes deletion tombstone
+```
+
+- **Auth errors**: `WRONGPASS`, `NOAUTH`, and `NOPERM` log a warning naming `redis.username` and `redis.password`. Leave `username` blank if Redis does not use ACL users.
+- **Skipped tests**: Live Redis tests in `VersionedHashTest` run only when `XALI_REDIS_TEST` is set.

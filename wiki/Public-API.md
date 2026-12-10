@@ -1,10 +1,10 @@
 # Public API Cookbook
 
-Compact, copy-pasteable snippets for all seven **XaliUtil** libraries. See the deep-dive guides for full signatures and edge cases.
+Copy-pasteable recipes for all seven **XaliUtil** libraries, with exact imports and expected outputs. Follow each section link for full method tables.
 
-## 1. Named & safe placeholders (`util:common`)
+## 1. Named and safe placeholders (`util:common`)
 
-See [Messages and Colors](Messages-and-Colors) for all formats, `TimeWords`, `Pager`, `PageMeta`, and `Recipient`.
+See [Messages and Colors](Messages-and-Colors#named-placeholders-localizedplaceholders-and-timewords).
 
 ```kotlin
 import com.xalitoria.util.message.LocalizedPlaceholders
@@ -17,27 +17,39 @@ import com.xalitoria.util.message.pass
 val locale = localeOf("en-us")
 val words = TimeWords()
 
-// Direct formatting (trusted values only):
+// Trusted values only:
 val text = LocalizedPlaceholders(locale, words)
-    .with("player", name)
-    .with("time", seconds)
+    .with("player", "Steve")
+    .with("time", 3900L)
     .fill("{player} played {time|duration}")
+// "Steve played 1 hour 5 minutes"
 
-// Safe formatting for untrusted text (player names, reasons, item names):
+// Untrusted text (player names, reasons, item names):
 val filler = SafeFiller(locale, words)
-val safe = filler.fill("{player} earned {amount|number} {amount|plural:coin,coins}", "player" to name, "amount" to 500L)
+val safe = filler.fill(
+    "{player} earned {amount|number} {amount|plural:coin,coins}",
+    "player" to name,
+    "amount" to 500L,
+)
+// "Steve earned 500 coins"
 
-// Preserve admin-formatted values explicitly with fillExcept:
-val withTag = filler.fillExcept("{player} equipped {tag}", rawKeys = setOf("tag"), "player" to name, "tag" to adminTag)
+// Admin-authored formatted values kept intact via fillExcept:
+val withTag = filler.fillExcept(
+    "{player} equipped {tag}",
+    rawKeys = setOf("tag"),
+    "player" to name,
+    "tag" to "{#a0a>}[VIP]{#fff<}",
+)
+// "Steve equipped {#a0a>}[VIP]{#fff<}"
 
-// Paged header with clickable buttons:
+// Paged header with sanitized {command}:
 val page = PageMeta.of(elements = totalCount, page = requestedPage, perPage = 10)
 val header = filler.fillPage(messages.header, page, command = "xaliexample top")
 
 audience.pass(safe)
 ```
 
-## 2. Colors, gradients & Java access (`color`)
+## 2. Colors, gradients, and Java access (`color`)
 
 See [Messages and Colors](Messages-and-Colors#color-library-comxalitoriautilcolor).
 
@@ -51,8 +63,14 @@ import com.xalitoria.util.color.stripCmiGradients
 import com.xalitoria.util.color.stripColors
 
 val mini = "{#a0a>}&lXALI{#fff<} &7- &#00ff88Ready".componentColors()
+// MiniMessage tags with Mixbox gradient and <!obf><!b><!st><!u><!i> resets
+
 val legacy = "&aHello &#55ffffworld".applyColors()
+// "§aHello §x§5§5§f§f§f§fworld"
+
 val plain = "{#a0a>}Xali{#fff<} &cText".stripCmiGradients().stripColors()
+// "Xali Text"
+
 val grad = "Gradient".gradient(Color["#aa00aa"]!!, Color["#ffffff"]!!)
 val ansi = "&aOnline".codesToAnsi()
 ```
@@ -63,12 +81,15 @@ import com.xalitoria.util.color.resolver.AllColorResolver;
 import com.xalitoria.util.color.resolver.HexColorResolver;
 
 String mini = AllColorResolver.INSTANCE.component("&lBold &#00ff88green");
+// "<b>Bold <!obf><!b><!st><!u><!i><color:#00FF88>green"
+
 String legacy = HexColorResolver.INSTANCE.legacy("&#ff5555Alert");
+// "§x§f§f§5§5§5§5Alert"
 ```
 
-## 3. Configuration & durations (`util:common`)
+## 3. Configuration and durations (`util:common`)
 
-See [Config and Data](Config-and-Data#yaml-configuration-yamlfilet-and-configerrors).
+See [Config and Data](Config-and-Data#yaml-configuration-yamlfile-and-configerrors).
 
 ```kotlin
 import com.xalitoria.util.config.ConfigLoadException
@@ -78,13 +99,13 @@ import com.xalitoria.util.kotlin.parseDuration
 
 val configFile = YamlFile(dataPath.resolve("config.yml"), MainConfig.serializer(), ::MainConfig)
 
-// Startup (backs up broken configs to .bak):
+// Startup (backs up broken configs to config.yml.bak):
 configFile.loadOrBackup(
     validate = { cfg -> parseDuration("cooldown", cfg.cooldown) },
     onBackup = { bak, err -> logger.warning("Backed up broken config to ${bak.fileName}: ${err.message}") },
 )
 
-// Reload (strict — preserves previous configFile.data on error):
+// Reload (strict — keeps previous configFile.data on error):
 try {
     configFile.loadValidated { cfg -> parseDuration("cooldown", cfg.cooldown) }
 } catch (e: ConfigLoadException) {
@@ -92,9 +113,9 @@ try {
 }
 ```
 
-## 4. Database bootstrap & transactions (`util:common` + `util:database`)
+## 4. Database bootstrap and transactions (`util:common` and `database`)
 
-See [Config and Data](Config-and-Data#databases-databaseconfig--utildatabase).
+See [Config and Data](Config-and-Data#sql-databases-databaseconfig-and-utildatabase).
 
 ```kotlin
 import com.xalitoria.util.config.DatabaseConfig
@@ -108,15 +129,15 @@ val settings = DatabaseConfig(
     mysql = DatabaseConfig.Mysql(database = "refer"),
 )
 
-DatabaseConfig.checkPrefix(settings.tablePrefix)
+DatabaseConfig.checkPrefix(settings.tablePrefix) // validate BEFORE touching any Exposed Table
 val source = Databases.openPool("XaliRefer-DB", plugin.dataFolder, settings, minimumRemotePool = 2)
 val db = Databases.connect(source, retry = Databases.Retry(attempts = 8, minDelayMillis = 5, maxDelayMillis = 60))
 Databases.migrate(db, AccountTable, ReferralTable)
 
-val rows = db.inTransaction { ReferralTable.selectAll().count() }
+val rows: Long = db.inTransaction { ReferralTable.selectAll().count() } // Dispatchers.IO
 ```
 
-## 5. Signed proxy-server frames (`util:link` + `ForwardingSecret`)
+## 5. Signed proxy-server frames (`link` and `ForwardingSecret`)
 
 See [Platform and Scheduling](Platform-and-Scheduling#signed-plugin-messages-utillink-and-forwardingsecret).
 
@@ -129,69 +150,63 @@ val frames = SignedFrames(maxFrame = 1024)
 
 // Raw byte array payload:
 val packet: ByteArray = frames.seal(secret, payloadBytes)
-val verified: ByteArray? = frames.open(secret, packet) // null if forged, expired, or wrong version
+val verified: ByteArray? = frames.open(secret, packet) // null if forged, expired, or wrong secret/version
 
 // Structured DataOutputStream / DataInputStream payload:
 val reloadFrame = frames.sealWith(secret) { writeByte(1); writeUTF("survival") }
 val origin: String? = frames.openWith(secret, reloadFrame) {
-    if (readUnsignedByte() != 1) null else readUTF()
+    if (readUnsignedByte() != 1) null else readUTF() // "survival"
 }
 
-// On the Velocity proxy (relay without opening):
+// Velocity proxy relay (no decoding needed):
 if (frames.isFrame(incomingBytes)) relayToOtherServers(incomingBytes)
 ```
 
-## 6. Folia-safe scheduling & Brigadier (`util:paper`)
+## 6. Folia-safe scheduling and Brigadier (`util:paper`)
 
-See [Platform and Scheduling](Platform-and-Scheduling#paper--folia-scheduling-comxalitoriautilbukkit).
+See [Platform and Scheduling](Platform-and-Scheduling#paper-and-folia-scheduling-comxalitoriautilbukkit).
 
 ```kotlin
-import com.xalitoria.util.bukkit.CommandResult
 import com.xalitoria.util.bukkit.coroutineScope
 import com.xalitoria.util.bukkit.onGlobalThread
 import com.xalitoria.util.bukkit.runOwned
 import com.xalitoria.util.bukkit.runTask
 import com.xalitoria.util.bukkit.runTaskAsynchronously
-import com.xalitoria.util.bukkit.suggestMatching
-import com.xalitoria.util.bukkit.visiblePlayerNames
 import org.bukkit.Material
 
 val scope = plugin.coroutineScope() // cancel in onDisable()
 
-player.runTask(plugin) { player.sendMessage(component) }
-location.runTask(plugin) { location.block.type = Material.AIR }
+player.runTask(plugin) { player.sendMessage(component) }        // player's region thread
+location.runTask(plugin) { location.block.type = Material.AIR } // chunk's region thread
 plugin.runTaskAsynchronously {
     val result = loadFromDatabase()
-    sender.runOwned(plugin) { sender.sendMessage(result) }
+    sender.runOwned(plugin) { sender.sendMessage(result) }      // player's thread or global region
 }
 
 // Inside a coroutine:
-val onlineCount = plugin.onGlobalThread { plugin.server.onlinePlayers.size }
+val onlineCount: Int = plugin.onGlobalThread { plugin.server.onlinePlayers.size }
 ```
 
-## 7. Velocity commands, scheduling & SLF4J (`util:velocity`)
+## 7. Velocity commands, scheduling, and SLF4J (`util:velocity`)
 
 See [Platform and Scheduling](Platform-and-Scheduling#velocity-helpers-utilvelocity).
 
 ```kotlin
-import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.sendInfo
-import com.xalitoria.util.velocity.CommandResult
 import com.xalitoria.util.velocity.forwardingSecret
-import com.xalitoria.util.velocity.orElse
 import com.xalitoria.util.velocity.registerBrigadier
 import com.xalitoria.util.velocity.runTaskLater
 import com.xalitoria.util.velocity.velocityCoroutineScope
 import kotlin.time.Duration.Companion.seconds
 
 val scope = velocityCoroutineScope(logger) // cancel on ProxyShutdownEvent
-val secret = forwardingSecret(dataDirectory)
+val secret: String? = forwardingSecret(dataDirectory)
 
 proxy.runTaskLater(this, 5.seconds) { logger.sendInfo("Proxy sync ready.") }
 proxy.commandManager.registerBrigadier(this, commandNode, "xalias")
 ```
 
-## 8. Redis pub/sub & versioned state (`util:redis`)
+## 8. Redis pub/sub and versioned state (`redis`)
 
 See [Config and Data](Config-and-Data#redis-utilredis).
 
@@ -218,16 +233,16 @@ val link = RedisLink(
 )
 link.start()
 
-val client = link.commands ?: return
+val client = link.commands ?: return // null while connecting or offline
 when (val result = shared.assign(client, key = "motd", age = 0L, value = motdText)) {
     is Assigned.Taken -> keepTimestamp(result.modified)
     is Assigned.Newer -> applyRemote(result.held)
 }
 ```
 
-## 9. Offline cache & leaderboard windows (`util:common`)
+## 9. Offline cache and leaderboard windows (`util:common`)
 
-See [Config and Data](Config-and-Data#non-blocking-offline-cache-offlinecachek-t).
+See [Config and Data](Config-and-Data#non-blocking-offline-cache-offlinecache).
 
 ```kotlin
 import com.xalitoria.util.cache.OfflineCache
@@ -242,9 +257,9 @@ val cache = OfflineCache<UUID, Long>(
     failed = { id, err -> logger.warning("Cache load failed for $id: ${err.message}") },
     load = { id -> fetchCount(id) },
 )
-val cached = cache.get(player.uniqueId)?.value
+val cached: Long? = cache.get(player.uniqueId)?.value // non-blocking; null on first miss
 
 val clock = PeriodClock.of(config.timeZone, config.weekStartsOn)
-val window = clock.window(Period.WEEK)
-val board = Snapshot(window, topEntries).at()
+val window = clock.window(Period.WEEK)                // [from, until) in epoch ms
+val board = Snapshot(window, topEntries).at()         // empty once window rolls over
 ```
