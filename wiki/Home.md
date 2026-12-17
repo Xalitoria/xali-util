@@ -1,10 +1,12 @@
 # XaliUtil
 
-**XaliUtil** (`xali-util`) is a set of eight shared libraries for Paper, Folia, and Velocity plugins. Each library is published on its own to `https://maven.xali.host/releases` from [Xalitoria/xali-util](https://github.com/Xalitoria/xali-util). Because each piece is separate, proxy plugins and shared code modules never have to pull in Bukkit or Paper classes.
+**XaliUtil** (`xali-util`) is a toolbox of eight small libraries for Paper, Folia, and Velocity plugins. Instead of writing color parsers, YAML loaders, Folia schedulers, and database setup from scratch in every plugin, you can drop in just the pieces you need.
+
+Each library is published on its own to `https://maven.xali.host/releases` from [Xalitoria/xali-util](https://github.com/Xalitoria/xali-util). Because the pieces are split up, Velocity proxy plugins and shared code never accidentally pull in Bukkit or Paper classes.
 
 ## Choosing a Library
 
-Pick **one** platform library first. Then add optional extra libraries only when your plugin needs them.
+Start by picking **one** main platform library. Then add optional extras (like SQL databases, Redis, or signed proxy messages) only if your plugin needs them.
 
 | Target | Artifact | What You Get |
 |---|---|---|
@@ -31,7 +33,7 @@ Pick **one** platform library first. Then add optional extra libraries only when
 | `redis` | `com.xalitoria.util:redis` | `0.1.3` | Java 17 | `com.xalitoria.util.redis` | Standalone Jedis wrapper (`RedisConfig`, `RedisLink`, `VersionedHash`) with auto-reconnecting pub/sub and last-write-wins hashes. |
 
 > [!NOTE]
-> `color` (Java 8), `strings` and `link` (Java 11), and `database` and `redis` (Java 17) run unit tests directly on their own target JVMs. `common`, `paper`, and `velocity` compile to Java 11 or 17 bytecode, but run tests on Java 25 because Adventure 5.x and the Paper 26.x API need a newer JVM at runtime.
+> Each library targets the oldest Java version it can (Java 8, 11, or 17) so more projects can use it. However, running tests for `common`, `paper`, and `velocity` needs Java 25 because Paper 26.x and Adventure 5.x require it. See the full Java version table in [Troubleshooting](Troubleshooting#jvm-targets-and-unsupportedclassversionerror).
 
 ## Quick Start
 
@@ -89,6 +91,6 @@ Pick **one** platform library first. Then add optional extra libraries only when
 
 ## External Resources
 
-- **GitHub**: [Xalitoria/xali-util](https://github.com/Xalitoria/xali-util) ([Issues](https://github.com/Xalitoria/xali-util/issues), [License](https://github.com/Xalitoria/xali-util/blob/main/LICENSE))
+- **GitHub**: [Xalitoria/xali-util](https://github.com/Xalitoria/xali-util) ([Issues](https://github.com/Xalitoria/xali-util/issues), [License (MPL-2.0)](https://github.com/Xalitoria/xali-util/blob/main/LICENSE))
 - **Maven Repository**: [maven.xali.host/releases](https://maven.xali.host/releases) (`com.xalitoria.util:*`)
 - **Documentation**: [PaperMC Docs](https://docs.papermc.io/paper/), [Folia Docs](https://docs.papermc.io/folia/), [Velocity Docs](https://docs.papermc.io/velocity/), [Adventure Docs](https://docs.advntr.dev/), [JetBrains Exposed](https://www.jetbrains.com/help/exposed/), [kaml](https://github.com/charleskorn/kaml)

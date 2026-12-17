@@ -2,9 +2,9 @@
 
 Copy-and-paste Kotlin recipes for all eight **XaliUtil** libraries, plus Java examples for key shared APIs, with complete imports. Follow the link in each section for the full reference.
 
-## 1. Strings, Safe Placeholders, and Message Models (`util:strings` & `util:common`)
+## 1. Strings, Safe Placeholders, and Message Models (`util:strings` and `util:common`)
 
-See [Messages and Colors](Messages-and-Colors#named-placeholders-localizedplaceholders-and-timewords).
+Fill player-facing templates safely without letting players inject fake click commands or unwanted color codes. See [Messages and Colors](Messages-and-Colors#named-placeholders-localizedplaceholders-and-timewords).
 
 ### Kotlin
 
@@ -206,7 +206,10 @@ try {
 
 ## 4. Database Bootstrap and Transactions (`util:common` and `util:database`)
 
-See [Config and Data](Config-and-Data#sql-databases-databaseconfig-and-utildatabase).
+Open a reusable HikariCP connection pool, connect Exposed (Kotlin's SQL library), create missing tables, and run async queries without blocking game threads. See [Config and Data](Config-and-Data#sql-databases-databaseconfig-and-utildatabase).
+
+> [!IMPORTANT]
+> `DatabaseConfig.checkPrefix(...)` only **validates and returns** your prefix string — it does **not** save it anywhere. Store the returned prefix in your own table holder (such as `Tables.prefix`) **before** referencing any Exposed `Table` object.
 
 ```kotlin
 import com.xalitoria.util.config.DatabaseConfig
@@ -220,7 +223,9 @@ val settings = DatabaseConfig(
     mysql = DatabaseConfig.Mysql(database = "refer"),
 )
 
-DatabaseConfig.checkPrefix(settings.tablePrefix) // check BEFORE touching any Exposed Table
+// Validate AND store the prefix yourself BEFORE touching any Exposed Table object:
+Tables.prefix = DatabaseConfig.checkPrefix(settings.tablePrefix)
+
 val source = Databases.openPool("XaliRefer-DB", plugin.dataFolder, settings, minimumRemotePool = 2)
 val db = Databases.connect(source, retry = Databases.Retry(attempts = 8, minDelayMillis = 5, maxDelayMillis = 60))
 Databases.migrate(db, AccountTable, ReferralTable)
@@ -230,7 +235,7 @@ val rows: Long = db.inTransaction { ReferralTable.selectAll().count() } // runs 
 
 ## 5. Signed Proxy-Server Frames (`util:link` and `ForwardingSecret`)
 
-See [Platform and Scheduling](Platform-and-Scheduling#signed-plugin-messages-utillink-and-forwardingsecret).
+Stamp Paper ↔ Velocity plugin messages with an HMAC-SHA256 signature and replay protection so modded clients cannot spoof server traffic. See [Platform and Scheduling](Platform-and-Scheduling#signed-plugin-messages-utillink-and-forwardingsecret).
 
 ### Kotlin
 
@@ -386,12 +391,13 @@ val link = RedisLink(
     threadName = "MyPlugin-Redis",
     whenDown = "changes stay local until Redis is back",
     listener = object : RedisLink.Listener {
-        override fun connected() = pullAll()
+        override fun connected() = pullAll() // Initial sync and writes wait until connected()
         override fun message(channel: String, message: String) = pullOne(message)
     },
 )
 link.start()
 
+// Later (after connected() runs, e.g. on an admin edit):
 val client = link.commands ?: return // null while connecting or offline
 when (val result = shared.assign(client, key = "motd", age = 0L, value = motdText)) {
     is Assigned.Taken -> keepTimestamp(result.modified)

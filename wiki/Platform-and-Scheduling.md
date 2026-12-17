@@ -1,12 +1,12 @@
 # Platform and Scheduling
 
-Platform helpers live in `util:paper` (`com.xalitoria.util.paper`, `com.xalitoria.util.paper.placeholder`, `com.xalitoria.util.paper.message`, `com.xalitoria.util.paper.serial`) and `util:velocity` (`com.xalitoria.util.velocity`, `com.xalitoria.util.velocity.message`, `com.xalitoria.util.velocity.config`). Signed server-to-proxy messages live in `com.xalitoria.util:link` paired with `com.xalitoria.util.proxy.ForwardingSecret`.
+This page shows how to run Folia-safe tasks, register commands, look up players, and send tamper-proof messages between Paper and Velocity. The Paper helpers live in `util:paper`, the proxy helpers live in `util:velocity`, and signed messaging lives in `util:link`.
 
 ## Paper and Folia Scheduling (`com.xalitoria.util.paper`)
 
-Bukkit's old `server.scheduler` does not exist on Folia. On Folia, different areas of the world run on separate **region threads**, so your code must run on the thread that owns the player or block you touch.
+On classic Paper, the whole world runs on one main thread. On **Folia**, different parts of the world run in parallel on separate **region threads**, so Bukkit's old `server.scheduler` is gone and touching a player or block from the wrong thread crashes.
 
-The helpers in `com.xalitoria.util.paper` wrap Paper's entity, region, global, and async schedulers so the same code works on both Paper and Folia.
+The helpers in `com.xalitoria.util.paper` automatically pick the right Paper or Folia scheduler so one codebase works smoothly on both servers.
 
 ### Picking the Right Scheduler
 
@@ -53,7 +53,7 @@ plugin.runTaskAsynchronously {
 ```
 
 > [!NOTE]
-> Delays and periods use ticks (`1` tick = `50 ms` for async helpers). Tick-based schedulers bump `0` up to `1` tick because Folia rejects `0`. `runTaskLaterAsynchronously(delay <= 0)` runs immediately.
+> All delays and repeat timers use Minecraft ticks (`20` ticks = `1` second, so `1` tick = `50 ms`). Async helpers automatically convert ticks to milliseconds. Tick-based schedulers bump `0` up to `1` tick because Folia rejects `0`, while `runTaskLaterAsynchronously(delay <= 0)` runs immediately.
 
 ## Paper Brigadier, Permissions, and Player Visibility
 
@@ -113,9 +113,22 @@ commands.register(plugin, node, "Example command", aliases)
 
 ### Permission Helpers
 
-- `Permissible.hasPermission(permission: String?)` — returns `true` when `permission` is `null` or empty. Because Kotlin always picks a member method over an extension, passing a non-null `String` (like `permissible.hasPermission("")`) calls Bukkit's built-in `hasPermission(String)` instead of this extension; the extension runs only when the argument has a nullable `String?` type.
+- `Permissible.hasPermission(permission: String?)` — returns `true` when `permission` is `null` or empty.
 - `Permissible.hasPermission(vararg permission: String)` — joins parts with `.`.
 - `Permissible.hasAnyPermission(...)` — accepts `vararg String`, `List<String>`, `(prefix, suffixes)`, or `(prefix, aliases, suffix)`.
+
+> [!WARNING]
+> **Watch out for non-null `String` arguments on `hasPermission(...)`!**
+> In Kotlin, a class's built-in member method always beats an extension function. Passing a plain `String` (like `""`) calls Bukkit's built-in `hasPermission(String)` instead of XaliUtil's optional-permission helper. XaliUtil's extension only runs when the argument has a nullable `String?` type.
+>
+> ```kotlin
+> // Bad: "" is a non-null String, so Kotlin calls Bukkit's built-in hasPermission("") -> false
+> val allowed = sender.hasPermission("")
+>
+> // Good: nullable String? calls XaliUtil's extension -> true for null or empty
+> val optionalPerm: String? = config.requiredPermission // may be null or ""
+> val allowed = sender.hasPermission(optionalPerm)
+> ```
 
 ### Player Lookup and Vanish-Aware Visibility
 
@@ -154,10 +167,10 @@ val status = player.placeholderable.setPlaceholders("{player_name} in {player_wo
 
 ### `Vector`, `Location`, and `LocationData`
 
-- **`VectorSerializer`** & **`XVector`** (`@Serializable(with = VectorSerializer::class) Vector`): Serializes a Bukkit `Vector` as `{ x, y, z }` doubles.
+- **`VectorSerializer`** and **`XVector`** (`@Serializable(with = VectorSerializer::class) Vector`): Serializes a Bukkit `Vector` as `{ x, y, z }` doubles.
   - `Vector.destructured` returns a detached copy `Vector(x, y, z)`.
   - `BlockVector.destructured` returns `Triple(blockX, blockY, blockZ)` for positional destructuring (`val [x, y, z] = vec.destructured`).
-- **`LocationSerializer`** & **`XLocation`** (`@Serializable(with = LocationSerializer::class) Location`): Serializes world UUID (`world.uid`), position, and look direction. When deserializing, it accepts either a world UUID or a world name.
+- **`LocationSerializer`** and **`XLocation`** (`@Serializable(with = LocationSerializer::class) Location`): Serializes world UUID (`world.uid`), position, and look direction. When deserializing, it accepts either a world UUID or a world name.
   - Helper extensions: `Location.position`, `Location.blockVector`, `Block.position`, `Block.blockVector`, `Entity.position`, `Entity.blockVector`, and `Location.xData`.
 - **`LocationData`**: `@Serializable` holder storing `coordinates: DoubleArray` (6 values: position + direction), `world-id`, and `world-name`. Exposes `posX/Y/Z`, `rotX/Y/Z`, `yaw`, `pitch`, `position`, `rotation`, live `world` lookup, `location` conversion, and `{pos_x/y/z}` / `{rot_x/y/z}` + world `Placeholderable` support.
 
@@ -228,7 +241,9 @@ proxy.runTaskTimer(this, delay = 1.minutes, period = 5.minutes) { refreshProxySt
 
 ## Signed Plugin Messages (`util:link` and `ForwardingSecret`)
 
-Any Minecraft client can forge packets on any plugin messaging channel. `com.xalitoria.util:link` (`com.xalitoria.util.link.SignedFrames`, Java 11, JDK-only) signs every message with **HMAC-SHA256** (a secret cryptographic tag) using Velocity's forwarding secret, so forged packets are dropped immediately.
+A modded Minecraft client can send fake packets on any plugin messaging channel. Without a signature check, a player could trick your backend server into thinking a message came from Velocity!
+
+`com.xalitoria.util:link` (`com.xalitoria.util.link.SignedFrames`, Java 11, JDK-only) stops forged packets using **HMAC-SHA256** — a mathematical tamper-proof stamp made from Velocity's shared forwarding secret. If anyone changes even one byte without knowing the secret, the stamp no longer matches and the packet is dropped immediately.
 
 ### Wire Format
 

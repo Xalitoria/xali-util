@@ -6,9 +6,9 @@ Common errors across the eight **XaliUtil** libraries, why they happen, and how 
 
 ### JVM Targets and `UnsupportedClassVersionError`
 
-**Why this happens:** Compiling a lower-target module fails if you call newer JDK APIs, or `./gradlew test` throws `UnsupportedClassVersionError` when Adventure 5.x or Paper 26.x classes load on an older JVM.
+**Why this happens:** Each XaliUtil module targets a specific Java version. If you call a newer JDK method inside an older-target module, compiling fails. If a test loads Java 25 bytecode (from Adventure 5.x or Paper 26.x) on an older Java runtime, Java's classloader throws `UnsupportedClassVersionError`.
 
-**How to fix it:** Stay within each library's compile target, and make sure Java 25 is installed for `common`, `paper`, `velocity`, and plugin servers:
+**How to fix it:** Stick to APIs supported by the module's compile target, and make sure Java 25 is installed for `common`, `paper`, `velocity`, and plugin servers:
 
 | Module | Compile Target | Test Runtime |
 |---|---|---|
@@ -65,9 +65,9 @@ player.send(safe)
 
 ### SQLite Foreign Keys and `SQLITE_BUSY` Errors
 
-**Why this happens:** SQLite turns foreign keys off by default on every new connection, so `ON DELETE CASCADE` does nothing. SQLite also allows only one writer at a time, so multiple pool connections trigger `SQLITE_BUSY` errors.
+**Why this happens:** SQLite turns foreign keys off by default on every new connection, so `ON DELETE CASCADE` does nothing. SQLite also allows only one writer at a time. Opening a multi-connection **connection pool** (a set of reusable database connections managed by **HikariCP**) causes writers to fight over the file lock and throw `SQLITE_BUSY`.
 
-**How to fix it:** Always open SQLite through `Databases.openPool` (`com.xalitoria.util:database`). It enforces `maximumPoolSize = 1` and configures every connection with:
+**How to fix it:** Always open SQLite through `Databases.openPool` (`com.xalitoria.util:database`). It forces `maximumPoolSize = 1` and configures every connection automatically:
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -105,17 +105,18 @@ database:
 
 ### Table Prefix Ignored or Rejected
 
-**Why this happens:** Exposed `Table` objects build their SQL table name once on first load, and prefixes may only use letters, digits, and underscores (`[A-Za-z0-9_]*`). Setting the prefix after touching a table leaves the default prefix baked in.
+**Why this happens:** **Exposed** (the Kotlin SQL library) locks in each `Table` object's SQL name the very first time that object is touched. On top of that, `DatabaseConfig.checkPrefix(...)` only **validates and returns** the prefix — it does **not** store it anywhere for you! Prefixes may only use letters, digits, and underscores (`[A-Za-z0-9_]*`). If you forget to store the returned prefix, or store it after touching a table, your tables keep the default prefix.
 
-**How to fix it:** Validate and store the prefix with `DatabaseConfig.checkPrefix(...)` before referencing any Exposed `Table` object:
+**How to fix it:** Call `DatabaseConfig.checkPrefix(...)` and assign the returned string to your own table holder (such as `Tables.prefix`) **before** referencing any Exposed `Table` object:
 
 ```kotlin
-// Bad: BalanceTable initializes before the prefix is set
-Databases.migrate(db, BalanceTable)
-tablePrefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
+// Bad: either discards the returned prefix OR touches BalanceTable first
+DatabaseConfig.checkPrefix(config.database.tablePrefix) // validated, but NOT stored anywhere!
+Databases.migrate(db, BalanceTable)                     // BalanceTable already locked in the default prefix
+Tables.prefix = config.database.tablePrefix             // too late!
 
-// Good: validate and store first, then touch Table objects
-tablePrefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
+// Good: validate AND store the prefix first, then touch Table objects
+Tables.prefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
 Databases.migrate(db, AccountTable, BalanceTable)
 ```
 
@@ -165,7 +166,7 @@ sender.runOwned(plugin) { sender.sendMessage(report) }
 
 ### `SignedFrames.open` or `openWith` Always Returns `null`
 
-**Why this happens:** Paper ↔ Velocity messages are silently dropped if any verification check fails (wrong secret, mismatched version/domain/context, clock drift, replayed v2 nonce, oversized frame, or truncated body). Calling `seal` with a blank secret throws `IllegalArgumentException: There is no secret to sign with`.
+**Why this happens:** `SignedFrames` checks every packet's **HMAC** signature (tamper-proof stamp), channel domain, clock time, size, and optional **replay protection** (which rejects duplicate copies of old packets). If any check fails, `open` and `openWith` quietly drop the packet and return `null`. Calling `seal` with a blank secret throws `IllegalArgumentException: There is no secret to sign with`.
 
 **How to fix it:** Read Velocity's forwarding secret on both sides and check that it is not blank:
 

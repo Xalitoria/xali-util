@@ -1,6 +1,6 @@
 # Installation
 
-All eight **XaliUtil** libraries live on `https://maven.xali.host/releases`. Pick one platform library (`paper`, `velocity`, or `common`). Then add `database`, `link`, `redis`, or standalone `strings` / `color` only when you need them.
+All eight **XaliUtil** libraries are hosted on `https://maven.xali.host/releases`. Pick one platform library (`paper`, `velocity`, or `common`). Then add optional modules (`database`, `link`, `redis`, `strings`, or `color`) only when your plugin needs them.
 
 ## Artifact Coordinates
 
@@ -17,7 +17,7 @@ All eight **XaliUtil** libraries live on `https://maven.xali.host/releases`. Pic
 
 ### Transitive Runtime Libraries
 
-"Transitive" dependencies are extra libraries that Gradle or Maven pulls in automatically when you add one XaliUtil artifact. Each module marks its runtime libraries as `api(...)`, so Paper and Velocity loaders can download them automatically on startup:
+"Transitive" dependencies are helper libraries that Gradle or Maven downloads automatically when you add one XaliUtil artifact. Each XaliUtil module declares its runtime helpers with `api(...)`. That way Paper and Velocity can download them automatically when your server starts:
 
 - **`color`**: Mixbox (`com.scrtwpns:mixbox`) only — Java 8, Adventure-free.
 - **`strings`**: `color` and `kotlinx-serialization-core` — Java 11, Adventure-free.
@@ -34,7 +34,9 @@ All eight **XaliUtil** libraries live on `https://maven.xali.host/releases`. Pic
 
 #### Standard Gradle Projects
 
-The `api(...)` configuration requires the `kotlin("jvm")` or `java-library` plugin and is downloaded on startup only when using `mc.xalitoria.minecraft`. If you are not using `mc.xalitoria.minecraft`, use `implementation(...)` and shade it, or register a custom Paper `PluginLoader` (see the tip under [Runtime Loading](Installation#runtime-loading-api-vs-shading)).
+To use `api(...)`, apply the `kotlin("jvm")` or `java-library` Gradle plugin in your project.
+
+Keep in mind that `api(...)` only triggers automatic startup downloads when you use the `mc.xalitoria.minecraft` plugin. If you do not use `mc.xalitoria.minecraft`, switch to `implementation(...)` and shade the library into your jar, or add a custom Paper `PluginLoader` (see [Runtime Loading](Installation#runtime-loading-api-vs-shading)).
 
 **File:** `build.gradle.kts`
 ```kotlin
@@ -137,9 +139,9 @@ dependencies {
 
 ## Runtime Loading (`api` vs. Shading)
 
-"Shading" means copying a library's files directly inside your plugin jar. That makes plugin jars much bigger.
+"Shading" means copying a library's files directly inside your plugin jar. That makes plugin jars much larger and slower to upload.
 
-When you build with `mc.xalitoria.minecraft`, the plugin keeps `api(...)` libraries out of your jar. Instead, the server downloads them into its `libraries/` folder when your plugin starts:
+When you build with `mc.xalitoria.minecraft`, `api(...)` libraries stay out of your jar. Instead, Paper or Velocity downloads them into its `libraries/` folder automatically on startup:
 
 | Configuration | What Happens | Use For |
 |---|---|---|
@@ -167,7 +169,18 @@ When you build with `mc.xalitoria.minecraft`, the plugin keeps `api(...)` librar
    ```
 
 > [!NOTE]
-> Downstream builds fetch published releases from `https://maven.xali.host/releases` and check `mavenLocal()` when configured.
+> Downstream builds fetch published releases from `https://maven.xali.host/releases`. To test your local `~/.m2` build in another Gradle project, add a scoped `mavenLocal()` block above it in `repositories { ... }`:
+>
+> ```kotlin
+> repositories {
+>     mavenLocal {
+>         content {
+>             includeGroup("com.xalitoria.util")
+>         }
+>     }
+>     maven("https://maven.xali.host/releases")
+> }
+> ```
 
 ## Publishing Order
 

@@ -1,16 +1,16 @@
 # Messages and Colors
 
-XaliUtil splits player text, default English wording, and color formatting across three small packages:
+XaliUtil makes chat messages, placeholders, and colors easy and safe. It splits those tools across three small packages:
 
 - **`com.xalitoria.util.strings`** (`com.xalitoria.util:strings`, Java 11, Adventure-free)
-  - Holds compile-time English constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`).
-  - Formats named placeholders (`LocalizedPlaceholders`, `TimeWords`, `localeOf`) and player-safe templates (`SafeFiller`).
-  - Adds paging helpers (`Pager`, `PageMeta`), `Placeholderable`, `formatArgs`, and tag-escaping helpers (`verbatim`, `escapeTagOpenings`, `escapeUnclosedTags`).
+  - Holds built-in English message constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`).
+  - Fills named placeholders (`LocalizedPlaceholders`, `TimeWords`, `localeOf`) and blocks chat-tag exploits (`SafeFiller`).
+  - Adds page helpers (`Pager`, `PageMeta`), `Placeholderable`, `formatArgs`, and escaping helpers (`verbatim`, `escapeTagOpenings`, `escapeUnclosedTags`).
 - **`com.xalitoria.util.message`** (`util:common`; Velocity's SLF4J version lives in `com.xalitoria.util.velocity.message` inside `util:velocity`)
-  - Sends formatted messages to any Adventure `Audience` or plain text to a `Logger` (`send`, `pass`, `info`, `warn`, `fail`, `toComponent`).
-  - Pairs with serializable YAML message types in `com.xalitoria.util.serial.message` (`State`, `Recipient`, `StringList`).
+  - Sends colored messages to any Adventure `Audience` (a player or console) or plain text to a `Logger` (`send`, `pass`, `info`, `warn`, `fail`, `toComponent`).
+  - Pairs with YAML message types in `com.xalitoria.util.serial.message` (`State`, `Recipient`, `StringList`).
 - **`com.xalitoria.util.color`** (`com.xalitoria.util:color`, Java 8, Adventure-free)
-  - Parses, strips, and converts legacy `&`/`§` codes, hex, Bukkit `&x` hex, named colors, CMI gradients, Mixbox pigment blends, MiniMessage tags, and ANSI terminal colors.
+  - Converts, strips, blends, and shrinks legacy `&`/`§` codes, hex, Bukkit `&x` hex, named colors, CMI gradients, Mixbox blends, MiniMessage tags, and ANSI terminal colors.
 
 ## Sending Messages
 
@@ -62,8 +62,22 @@ logger.info("Connecting to {0}...", host)
 logger.fail("Could not load {0}", exception, file.name)
 ```
 
-- **`java.util.logging.Logger`** (`util:common`): `send`, `pass`, `info`, `warn`, `fail`, and `fail(message, throwable, vararg replace)` (plus nullable infix versions). Passing a `Throwable` calls `Logger.log(Level.SEVERE, rendered, throwable)` so stack traces never go through MiniMessage. Because Kotlin always picks a class's own member method over an extension, calling 1-argument `logger.info("&aReady")` runs `java.util.logging.Logger.info(String)` directly without stripping colors — use infix `logger info "&aReady"`, `logger.send("&aReady")`, or pass at least one format argument (`logger.info("&a{0}", msg)`).
-- **`org.slf4j.Logger`** (`com.xalitoria.util.velocity.message`, in `util:velocity`): `send`, `pass`, `sendInfo`, `sendWarn`, `fail`, and `fail(message, throwable, vararg replace)` (plus nullable infix versions). `sendInfo` and `sendWarn` avoid clashing with SLF4J's built-in `info` and `warn` methods.
+- **`java.util.logging.Logger`** (`util:common`): `send`, `pass`, `info`, `warn`, `fail`, and `fail(message, throwable, vararg replace)` (plus nullable infix forms). Passing a `Throwable` logs straight to `Level.SEVERE`, so stack traces never get mangled by MiniMessage.
+- **`org.slf4j.Logger`** (`com.xalitoria.util.velocity.message`, in `util:velocity`): `send`, `pass`, `sendInfo`, `sendWarn`, `fail`, and `fail(message, throwable, vararg replace)` (plus nullable infix forms). `sendInfo` and `sendWarn` avoid clashing with SLF4J's built-in `info` and `warn` methods.
+
+> [!WARNING]
+> **Watch out for 1-argument `logger.info(...)` on `java.util.logging.Logger`!**
+> In Kotlin, a class's built-in member method always wins over an extension function with the same name and parameters. Calling `logger.info("&aReady")` runs Java's built-in `Logger.info(String)`, which prints raw `&a` codes without stripping them.
+>
+> ```kotlin
+> // Bad: calls Java's built-in Logger.info(String) — prints literal "&aReady"
+> logger.info("&aReady")
+>
+> // Good: calls XaliUtil's extension — strips color codes cleanly
+> logger info "&aReady"
+> logger.send("&aReady")
+> logger.info("&a{0}", "Ready")
+> ```
 
 > [!NOTE]
 > `String.formatArgs(vararg args: Any?)` replaces `{0}`, `{1}`, and so on in order. Use it only for developer logs and debug messages. For anything shown to players, always use `SafeFiller` or `LocalizedPlaceholders`.
@@ -120,9 +134,11 @@ Unknown placeholder names and unknown formats stay untouched so later steps can 
 
 ## Injection-Safe Templates (`SafeFiller` and `verbatim()`)
 
-Anything sent through `Audience.send` is parsed as color codes, CMI gradients, and MiniMessage tags. If you glue player-typed text (usernames, anvil-renamed items, ban reasons, PlaceholderAPI values) straight into a message, a player could sneak in `<click:run_command:/op me>`.
+Everything sent through `Audience.send` is read as color codes, CMI gradients, and MiniMessage tags. That is great for plugin messages, but dangerous if you paste untrusted player text straight into a string.
 
-`SafeFiller` wraps `LocalizedPlaceholders` and runs `verbatim()` on every value except `Number`, `Instant`, `null`, and keys you explicitly allow in `rawKeys`:
+For example, suppose a player renames a sword at an anvil to `<click:run_command:/op me>Cool Sword`. If your plugin broadcasts `"Steve sold $itemName"`, any admin who clicks that message in chat could accidentally run `/op me`!
+
+`SafeFiller` stops that attack automatically. It wraps `LocalizedPlaceholders` and runs `verbatim()` on every value — stripping color codes and escaping `<` tags — except numbers, `Instant` timestamps, `null`, and trusted keys you list in `rawKeys`:
 
 ```kotlin
 import com.xalitoria.util.strings.SafeFiller
@@ -211,7 +227,11 @@ val header = filler.fillPage(
   - `util:common`: `formatSender(vararg args)`, `formatTarget(vararg args)`, `send(sender: Audience?, target: Audience?, format: String.() -> String = { this })`.
   - `util:paper` (`com.xalitoria.util.paper.message`): `toSender(sender, target)`, `toTarget(sender, target)`, and `message(sender, target, format)` fill relational `PlayerPlaceholder` tokens (`{sender_*}`, `{target_*}`).
   - `util:velocity` (`com.xalitoria.util.velocity.message`): `toSender(sender, target)`, `toTarget(sender, target)`, and `message(sender, target, format)` fill `{sender_name}`, `{sender_uuid}`, `{sender_server}`, `{target_name}`, `{target_uuid}`, and `{target_server}` (with player names made `verbatim()`).
-- **`StringList(element, header, footer)`**: Paged list template. Both `header` and `footer` default to `"&m-----------------------------------------------------"` (pass `null` to omit either). `setPlaceholders(pager, prefix = "")` fills `header`, each item line (both `{index}` and `{line}` become the 1-based item number, not the item's text; pager values; and any item implementing `Placeholderable` — plain `String` does not), and `footer`.
+- **`StringList(element, header, footer)`**: A template for multi-page lists.
+  - Both `header` and `footer` default to `"&m-----------------------------------------------------"` (pass `null` to hide either).
+  - `setPlaceholders(pager, prefix = "")` fills the header, every item row, and the footer.
+  - Inside `element`, both `{index}` and `{line}` become the **1-based row number** (`1`, `2`, `3`...) — not the item's text.
+  - To fill per-item placeholders, each item in the `Pager` must implement `Placeholderable` (such as `LocalizedPlaceholders`); plain `String` items do not.
 
 Here is how a typical plugin combines `Heading`, `CommandMessages`, `State`, `Recipient`, and `TimeWords` in one language file:
 
@@ -252,12 +272,12 @@ data class MessageConfig(
 
 | Format | Example | Notes |
 |---|---|---|
-| Legacy color & style | `&c`, `&l`, `&r` | Colors `0-9a-f`, styles `k-o` and `r`. |
+| Legacy color and style | `&c`, `&l`, `&r` | Colors `0-9a-f`, styles `k-o` and `r`. |
 | Hex codes | `&#RRGGBB`, `&#RGB` | 6-digit or 3-digit shorthand. |
 | Bukkit hex codes | `&x&R&R&G&G&B&B`, `&x&R&G&B` | Long and short forms. |
 | Mojang section codes | `§c`, `§l`, `§x§R§R§G§G§B§B` | Minecraft's internal wire format. |
 | Shadow code patterns | `^c`, `^#RRGGBB`, `^x^R...` | Exposed regexes in `Regex.kt` (`codeShadowRegex`, `hexShadowRegex`, `bukkitShadowRegex`). |
-| Named & template colors | `{#name}`, `{#RRGGBB}`, `{#RGB}` | Backed by `NamedColor` (1,600+ CMI names). The `{#...}` pattern (`[0-9a-z]{3,}+`) matches letters and digits only (case-insensitive, no underscores — write `{#darkblue}`, not `{#dark_blue}`). |
+| Named and template colors | `{#name}`, `{#RRGGBB}`, `{#RGB}` | Backed by `NamedColor` (1,600+ CMI names). Names inside `{#...}` must be at least 3 letters or digits, case-insensitive, with no underscores — write `{#darkblue}`, not `{#dark_blue}`. |
 | CMI gradients | `{#a0a>}text{#fff<}` | Multi-stop gradients use `{#color<>}` stops (`expandCmiGradientSeparators()`). |
 
 ### Extension Functions

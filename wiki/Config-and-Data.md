@@ -1,10 +1,10 @@
 # Config and Data
 
-XaliUtil includes shared tools for YAML config files, duration strings, SQL databases, Redis syncing, non-blocking offline caches, and time-windowed leaderboards.
+XaliUtil gives you ready-made tools for saving and loading data. You can read YAML config files, parse time durations, connect to SQL databases or Redis, cache offline data without lagging the server, and build time-based leaderboards.
 
 ## YAML Configuration (`YamlFile` and `ConfigErrors`)
 
-`YamlFile<T>` (`com.xalitoria.util.config`, in `util:common`) reads and writes `@Serializable` data classes using **kaml**. It sets `strictMode = false` (extra or removed keys will not crash upgrades) and `encodeDefaults = true`.
+`YamlFile<T>` (`com.xalitoria.util.config`, in `util:common`) loads and saves Kotlin `@Serializable` data classes as YAML files using **kaml**. It ignores unknown keys (`strictMode = false`) so updating your plugin will not crash old configs, and it writes default values (`encodeDefaults = true`) when creating a fresh file.
 
 ```kotlin
 import com.charleskorn.kaml.YamlComment
@@ -80,7 +80,7 @@ Call `Logger.logConfigError(...)` (`java.util.logging.Logger` in `com.xalitoria.
 - **`parseDuration(key: String, text: String): kotlin.time.Duration`**: Parses readable times like `30s`, `5m`, `2h`, `1d`, or `1h 30m`. Rejects negative or infinite values with an `IllegalArgumentException` naming `key`.
 - **`ticks(interval: () -> Long): Flow<Unit>`**: Sends a tick every `interval()` milliseconds (at least `1L`). It reads `interval()` again on every loop, so reloading a config changes the pace right away.
 - **`MutableCollection<T>.toggle(element: T, state: Boolean? = null): Boolean`**: Adds `element` (`true`), removes all copies (`false`), or flips it (`null`), and returns the new state.
-- **`String.matchesQuery(query: String): Boolean`**, **`Collection<String>.stringFilter(query)`**, & **`Collection<T>.stringFilter(query, task: (T) -> String?)`**: Case-insensitive tab-completion filter. Uses prefix matching for 1-letter queries and substring matching for 2 or more letters.
+- **`String.matchesQuery(query: String): Boolean`**, **`Collection<String>.stringFilter(query)`**, and **`Collection<T>.stringFilter(query, task: (T) -> String?)`**: Case-insensitive tab-completion filter. Uses prefix matching for 1-letter queries and substring matching for 2 or more letters.
 
 ```kotlin
 import com.xalitoria.util.kotlin.parseDuration
@@ -106,7 +106,12 @@ pluginScope.launch {
 
 ## SQL Databases (`DatabaseConfig` and `util:database`)
 
-`DatabaseConfig` lives in `util:common` (`com.xalitoria.util.config`). Connection pooling, Exposed setup, schema migration, and suspending transactions live in `com.xalitoria.util:database` (`com.xalitoria.util.database`, Java 17).
+Databases store player data (like balances or homes) so it survives server restarts. Instead of opening a slow new network connection on every query, **HikariCP** keeps a reusable **connection pool** open, and **Exposed** lets you write SQL queries in type-safe Kotlin.
+
+`DatabaseConfig` lives in `util:common` (`com.xalitoria.util.config`). The pool helper, Exposed setup, schema migrations, and async transactions live in `com.xalitoria.util:database` (`com.xalitoria.util.database`, Java 17).
+
+> [!IMPORTANT]
+> `DatabaseConfig.checkPrefix(...)` only **validates and returns** your prefix string — it does **not** save it anywhere for you. Store the returned prefix in your own table object (such as `Tables.prefix`) **before** touching any Exposed `Table` object for the first time, because Exposed locks in each table's SQL name the moment that object loads.
 
 ```kotlin
 import com.xalitoria.util.config.DatabaseConfig
@@ -114,8 +119,9 @@ import com.xalitoria.util.database.Databases
 import com.xalitoria.util.database.inTransaction
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
-// 1. Check and store the table prefix BEFORE any Exposed Table object initializes
-val prefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
+// 1. Validate the prefix AND store it yourself BEFORE any Exposed Table object initializes.
+//    (checkPrefix only checks the string and returns it; it does not save it anywhere.)
+Tables.prefix = DatabaseConfig.checkPrefix(config.database.tablePrefix)
 
 // 2. Open the HikariCP connection pool (connects right away; stops startup if DB is down)
 val dataSource = Databases.openPool(
@@ -144,7 +150,7 @@ val count: Long = database.inTransaction {
 
 ### Database Behavior by Engine
 
-| Type (`database.type`) | Driver | Pool & Connection Details |
+| Type (`database.type`) | Driver | Pool and Connection Details |
 |---|---|---|
 | `sqlite` | `org.sqlite.JDBC` | Single connection (`maximumPoolSize = 1`). Runs `PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY` on every connection. |
 | `mariadb` | `org.mariadb.jdbc.Driver` | `pool-size` connections (at least `minimumRemotePool`), `keepaliveTime = 300_000`, `connectionTimeout = 10_000`, and `sslMode=verify-full` (when `use-ssl: true`) or `sslMode=disable`. |
@@ -156,7 +162,7 @@ val count: Long = database.inTransaction {
 
 - **JDBC injection protection**: `mysql.host` and `mysql.database` reject blank text, whitespace, control characters, and JDBC URL metacharacters (`/`, `?`, `&`, `#`, `@`, `\`, `(`, `)`, `,`, `=`, `;`, `'`, `"`, plus `:`, `[`, `]` in database names). `mysql.port` must be `1..65535`.
 - **SQLite path confinement**: `sqlite.filename` cannot be blank, cannot contain `?`, and must stay inside `dataFolder`. Paths using `..` or absolute paths outside the plugin folder are rejected.
-- **Table prefix check**: `DatabaseConfig.checkPrefix(...)` allows only letters, digits, and underscores (`[A-Za-z0-9_]*`).
+- **Table prefix check**: `DatabaseConfig.checkPrefix(...)` checks that your prefix only contains letters, digits, and underscores (`[A-Za-z0-9_]*`), then returns it so you can save it on your tables.
 
 > [!WARNING]
 > Always set `type: mariadb` for MariaDB servers. MySQL Connector/J asks for `INFORMATION_SCHEMA` metadata columns that MariaDB 11 removed, which breaks startup.
@@ -185,7 +191,7 @@ data class CustomDatabaseConfig(
 
 ## Redis (`util:redis`)
 
-`com.xalitoria.util:redis` (`com.xalitoria.util.redis`, Java 17) is a standalone Jedis library with no dependency on `util:common`. Use it when changes must sync to servers that have zero players online. (Plugin messaging channels via `util:link` need at least one online player.)
+`com.xalitoria.util:redis` (`com.xalitoria.util.redis`, Java 17) is a standalone **Jedis** wrapper with no dependency on `util:common`. Redis is a fast in-memory message bus and key-value store. Use it when servers need to stay in sync even while nobody is online. (Minecraft plugin messaging via `util:link` needs at least one online player to carry packets.)
 
 | Type | What It Does |
 |---|---|
@@ -244,7 +250,7 @@ shared.restore(client, Versioned(key = "welcome", modified = knownModified, valu
 
 ## Non-Blocking Offline Cache (`OfflineCache`)
 
-`OfflineCache<K, T>` (`com.xalitoria.util.cache`, in `util:common`) keeps database values in memory so synchronous callers (like PlaceholderAPI on a Folia region thread) never freeze waiting on database I/O.
+Reading from a database takes milliseconds — an eternity on a Minecraft game thread, where every tick has only 50 ms. `OfflineCache<K, T>` (`com.xalitoria.util.cache`, in `util:common`) keeps recent database values in memory so instant callers (like PlaceholderAPI on a Folia region thread) never freeze the server.
 
 - The first `get(key)` starts one background `load(key)` coroutine and immediately returns `null`.
 - Later `get(key)` calls return an immutable `OfflineCache.Read<T>(value, at)` right away (`value == null` caches a missing row). When an entry is older than `maxAge()`, `get` returns the stale value and starts one background refresh.
@@ -271,7 +277,7 @@ cache.put(player.uniqueId, newSeconds)
 
 ## Leaderboard Periods (`Period`, `PeriodClock`, `Window`, `Snapshot`)
 
-`com.xalitoria.util.time` (`util:common`) calculates `[from, until)` timestamp ranges (in UTC epoch milliseconds) for event-log leaderboards, so you never need risky counter resets:
+Instead of manually resetting counters at midnight (which is easy to mess up during crashes or restarts), Xali plugins store timestamped event rows and query a time window. `com.xalitoria.util.time` (`util:common`) computes those `[from, until)` timestamp ranges in UTC epoch milliseconds for you:
 
 - **Calendar**: `DAY` (`day`), `WEEK` (`week`), `MONTH` (`month`), `YEAR` (`year`) — follows daylight saving time in your chosen `ZoneId` and `DayOfWeek`.
 - **Rolling**: `ROLLING_DAY` (`rolling_day`, 24h), `ROLLING_WEEK` (`rolling_week`, 7d), `ROLLING_MONTH` (`rolling_month`, 30d), `ROLLING_YEAR` (`rolling_year`, 365d).
