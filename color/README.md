@@ -1,11 +1,13 @@
 # xali-color
 
-**xali-color** is a small library that converts and strips Minecraft color formats in text: legacy `&` codes, hex
-colors, Bukkit and Mojang section-sign codes, CMI gradients and named colors. Its output is plain text or MiniMessage
-tags, so it can sit in front of any Adventure serializer, and it can produce ANSI escapes for the console. It has no
-server dependency, is published as `com.xalitoria:color` and targets Java 8. It lives in the [`util`](../README.md) repository, with
-[`link`](../README.md#link-signed-plugin-messages) and [`database`](../README.md#database-opening-a-plugins-database), and its package is
-`com.xalitoria.util.color`.
+**xali-color** is a small Kotlin library that converts and strips Minecraft color codes in text: legacy `&` codes, hex colors, Bukkit and Mojang section-sign codes, CMI-style `{#start>}...{#end<}` gradients, and named colors. It outputs plain text, MiniMessage tags for Adventure, or ANSI color codes for terminal logs.
+
+It needs no Minecraft server or Adventure library, targets Java 8, and is published as `com.xalitoria.util:color` (package `com.xalitoria.util.color`). It lives inside the [`xali-util`](../README.md) repository alongside the other seven `util` libraries (`strings`, `common`, `paper`, `velocity`, `link`, `database`, and `redis`).
+
+**AI assistance:** We use AI to help write code, tests, and docs. A human carefully reviews and tests everything before release.
+
+> [!WARNING]
+> **0.x.x library versions can change:** `xali-color` is on a `0.x.x` version (`0.4.0`). Public APIs and output details can change cleanly between minor bumps with no backward-compatibility shims. Check the release notes or commit log before upgrading.
 
 ## Contents
 
@@ -13,63 +15,67 @@ server dependency, is published as `com.xalitoria:color` and targets Java 8. It 
 - [Usage](#usage): [Formats](#formats), [Functions](#functions), [Resolvers](#resolvers)
 - [Development](#development)
 - [See also](#see-also)
+- [External resources](#external-resources)
+- [License](#license)
 
 ## Installation
 
 ### Requirements
 
-Java 8 or later. The library depends on Mixbox (color mixing) and Adventure; neither needs a server.
+Java 8 or later. `xali-color` depends only on [Mixbox](https://github.com/scrtwpns/mixbox) (for smooth pigment-style color mixing) and the Kotlin standard library. It does not need Paper, Velocity, or Adventure.
 
-[`util`](../README.md) builds on `color`: its pom names the `color` version it was built against, and the plugins reach `color` through
-`util`. A module that needs only the colors names it by coordinates (`libs.xalicraft.color` in `xali-gradle/libs.versions.toml`).
+[`strings`](../strings/README.md) and [`util:common`](../README.md) build on `color`, so plugins normally get `color` automatically through `util`. If a module needs only color parsing, add it directly from the version catalog (`libs.xali.util.color` in `xali-gradle/libs.versions.toml`):
 
 **File** `build.gradle.kts`
 
 ```kotlin
 dependencies {
-    api(libs.xalicraft.color)
+    api(libs.xali.util.color)
 }
 ```
 
 ### Publishing
 
+Run from the workspace root (`xali/`):
+
 ```console
 user $ ./gradlew :util:color:publish
 ```
 
-The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
-`MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`.
-`./gradlew :util:color:publishToMavenLocal` publishes to the local Maven repository to try a change.
+From a standalone `xali-util` checkout, drop the `:util` prefix (`./gradlew :color:publish`).
+
+Artifacts upload to `https://maven.xali.host/releases` using `MAVEN_USER` and `MAVEN_TOKEN` (or Gradle properties `maven.user` and `maven.token`). For local testing, run `./gradlew :util:color:publishToMavenLocal` (or `./gradlew :color:publishToMavenLocal` standalone).
 
 > [!NOTE]
-> The catalog (`xalicraft-color` in `xali-gradle/libs.versions.toml`) names the version that is published. After a release,
-> raise it. `util` compiles against the `color` of its own repository, whatever the catalog says.
+> The catalog entry (`xali-util-color` in `xali-gradle/libs.versions.toml`) pins the latest published version. Raise it after releasing `color`. Inside `xali-util`, sibling modules always compile against the local `color` subproject regardless of the catalog pin.
 
 ## Usage
 
-The functions are extensions on `String` (and, for the ones that build text, on collections of strings), in the package
-`com.xalitoria.util.color`.
+All helper functions are extensions on `String` (plus collections and arrays of strings) in `com.xalitoria.util.color`.
 
 ### Formats
 
 | Format | Example | Notes |
 |---|---|---|
-| Color and decoration codes | `&c`, `&l`, `&r` | Colors `0-9a-f`, decorations `k-o` and `r`. |
-| Hex codes | `&#RRGGBB`, `&#RGB` | |
-| Bukkit hex codes | `&x&R&R&G&G&B&B` | Also the short form `&x&R&G&B`. |
-| Mojang codes | the same with `§` | What the client receives. |
-| Shadow codes | `^c`, `^#RRGGBB` | The same forms with `^` for the shadow color. |
-| Named colors | `{#name}`, `{#RRGGBB}` | `NamedColor` has the names. |
-| CMI gradients | `{#a0a>}text{#fff<}` | A start color, the text, and an end color. `{#color<>}` splits a gradient. |
+| Color and decoration codes | `&c`, `&l`, `&r` | Colors `0-9a-f`, decorations `k-o`, and reset `r`. |
+| Hex codes | `&#RRGGBB`, `&#RGB` | Standard 6-digit and short 3-digit hex. |
+| Bukkit hex codes | `&x&R&R&G&G&B&B` | Also accepts the short form `&x&R&G&B`. |
+| Mojang codes | `§c`, `§x§R§R§G§G§B§B` | The section-sign format the Minecraft client reads. |
+| Named colors | `{#name}`, `{#RRGGBB}` | Built-in names live in `NamedColor`. |
+| CMI gradients | `{#a0a>}text{#fff<}` | Start color, text, and end color; `{#color<>}` adds a middle stop. |
+
+(`Regex.kt` also defines `^` shadow-code regex constants — `codeShadowRegex`, `bukkitShadowRegex`, and `hexShadowRegex` — as building blocks, though `applyColors`, `componentColors`, and `stripColors` do not process `^` shadow codes.)
 
 ### Functions
 
 | Prefix | What it does |
 |---|---|
-| `strip...` | Removes a format: `stripColors`, `stripColorCodes`, `stripDecorCodes`, `stripHexCodes`, `stripBukkitCodes`, `stripBukkitHexCodes`, `stripMojangCodes`, `stripNamedColors`, `stripCmiGradients`, `stripStyling` and `stripMatching`. |
-| `apply...` | Turns a format into Mojang codes: `applyColors`, `applyColorCodes`, `applyDecorCodes`, `applyHexCodes`, `applyBukkitColors`, `applyNamedColors`, `applyCmiGradients` and `applyColorsAndDecor`. Run `applyCmiGradients` first: stripping does not remove gradient codes. |
-| `component...` | Turns a format into MiniMessage tags: `componentColors`, `componentColorCodes`, `componentDecorCodes`, `componentHexCodes`, `componentBukkitCodes`, `componentNamedColors` and `componentCmiGradients`. |
-| others | `gradient(start, end)`, `minifyColors`, `unescapeGradients`, `expandCmiGradientSeparators` and `codesToAnsi`. |
+| `strip...` | Removes formatting: `stripColors`, `stripColorCodes`, `stripDecorCodes`, `stripHexCodes`, `stripBukkitCodes`, `stripBukkitHexCodes`, `stripMojangCodes`, `stripNamedColors`, `stripCmiGradients`, `stripStyling`, and `stripMatching`. |
+| `apply...` | Turns formatting into Mojang `§` codes: `applyColors`, `applyColorCodes`, `applyDecorCodes`, `applyHexCodes`, `applyBukkitColors`, `applyNamedColors`, `applyCmiGradients`, and `applyColorsAndDecor`. |
+| `component...` | Turns formatting into MiniMessage tags: `componentColors`, `componentColorCodes`, `componentDecorCodes`, `componentHexCodes`, `componentBukkitCodes`, `componentNamedColors`, and `componentCmiGradients`. |
+| Other helpers | `gradient(start, end)`, `minifyColors`, `unescapeGradients`, `expandCmiGradientSeparators`, and `codesToAnsi`. |
+
+**Important note about CMI gradients:** `stripColors()` removes named colors, hex codes, Bukkit codes, and Mojang `§` codes, **but leaves CMI gradient tags (`{#a0a>}...{#fff<}`) alone**. To strip gradients too, call `stripCmiGradients()` before `stripColors()` (or call `applyCmiGradients().stripColors()`, which expands gradients into codes first and then removes them). Likewise, call `applyCmiGradients()` before `minifyColors()` if you call `minifyColors()` directly (`applyColors()` already applies gradients first).
 
 ```kotlin
 "&lBold &cred &#00ff88green".componentColors()
@@ -79,18 +85,11 @@ The functions are extensions on `String` (and, for the ones that build text, on 
 // Red bold
 ```
 
-A color ends the decorations before it, as in legacy chat, with negations (`<!b>` and so on) rather than `<reset>`:
-`<reset>` closes every open tag, so `<click:...>&b&lText &9&lMore</click>` would lose its click and print `</click>`.
-`&r` and `§r` do the same (`<!obf><!b><!st><!u><!i><white>`), so a trailing reset from a nickname or placeholder inside
-`<hover>` or `<click>` keeps those tags open; an explicit MiniMessage `<reset>` stays `<reset>`. A CMI gradient comes
-out as one color tag per character.
+Just like legacy Minecraft chat, a new color clears earlier decorations using negation tags (`<!b>`, `<!i>`, and so on) instead of `<reset>`. Because `<reset>` closes every open tag, using it inside `<click:...>&b&lText &9&lMore</click>` would break the click action and print `</click>`. `&r` and `§r` do the same (`<!obf><!b><!st><!u><!i><white>`), keeping surrounding `<hover>` and `<click>` tags alive while leaving an explicit MiniMessage `<reset>` untouched. A CMI gradient expands into one color tag per character.
 
 ### Resolvers
 
-Each format has a resolver in `com.xalitoria.util.color.resolver`, an `object` that knows three modes of one format:
-`legacy` (to `§` codes), `component` (to MiniMessage tags) and `strip`. A mode a resolver does not override returns the
-text. Each takes a `String`, a collection of strings or an array. The functions above are `inline` calls of them, so
-`"&#ff0000x".applyHexCodes()` is `HexColorResolver.legacy("&#ff0000x")`.
+Each format has a resolver `object` in `com.xalitoria.util.color.resolver` with three modes: `legacy` (to `§` codes), `component` (to MiniMessage tags), and `strip`. Any mode a resolver does not override returns the input unchanged. The extension functions above are `inline` wrappers around these resolvers, so `"&#ff0000x".applyHexCodes()` calls `HexColorResolver.legacy("&#ff0000x")`.
 
 | Resolver | Format |
 |---|---|
@@ -100,48 +99,54 @@ text. Each takes a `String`, a collection of strings or an array. The functions 
 | `MojangCodeResolver` | `§c`, `§x§R§R§G§G§B§B` |
 | `TemplateColorResolver` | `{#name}` |
 | `TemplateGradientResolver` | `{#a>}text{#b<}` |
-| `AllColorResolver` | All of them, in the order that works: what `applyColors`, `componentColors` and `stripColors` do |
+| `AllColorResolver` | All formats in the right order (backs `applyColors`, `componentColors`, and `stripColors`). |
 
-From Java, an `object` is reached through `INSTANCE`: `HexColorResolver.INSTANCE.legacy("&#ff0000x")`. Kotlin does not
-allow `@JvmStatic` on an override, which is what each mode is.
+From Java, access a Kotlin `object` through `.INSTANCE` (for example, `HexColorResolver.INSTANCE.legacy("&#ff0000x")`), because Kotlin does not allow `@JvmStatic` on overridden methods.
 
-A MiniMessage tag in the input (`<bold>`, `<click:...>`) is left as it is, and an escaped `\<` counts as one character.
+Existing MiniMessage tags in the input (`<bold>`, `<click:...>`) stay untouched, and an escaped `\<` counts as one character.
 
-The colors themselves are `Color` (an RGB value that can be mixed with another through Mixbox, with ANSI output), `CodedColor`
-(the sixteen legacy colors, with aliases such as `GREY` for `GRAY`) and `NamedColor` (an enum of named colors).
+The color value types are `Color` (an RGB value that mixes smoothly via Mixbox and prints ANSI escapes), `CodedColor` (the 16 legacy colors, with aliases such as `GREY` for `GRAY`), and `NamedColor` (the enum of named colors).
 
 ## Development
 
-Sources are under `util/color/kotlin/com/xalitoria/util/color` (the functions, `Color`, `CodedColor` and `NamedColor` at the top,
-the resolvers in `resolver/`), tests under `util/color/test`.
+Sources live under `util/color/kotlin/com/xalitoria/util/color` (top-level helpers, `Color`, `CodedColor`, and `NamedColor`, plus resolvers in `resolver/`). Tests live under `util/color/test`.
 
 ```console
-user $ ./gradlew :util:color:test
+user $ ./gradlew :util:color:test    # from the xali workspace root
+user $ ./gradlew :color:test         # from a standalone xali-util checkout
 ```
 
 | Test | Covers |
 |---|---|
-| `Common` | Every conversion, minifying and deduplicating codes, CMI gradients with typos and formats, and tags and newlines inside a gradient. |
-| `Benchmark` | A timing run over random strings. It prints its results and asserts nothing. |
+| `Common` | Legacy, hex, and named conversions, minifying and deduplicating codes, CMI gradients with typos/formats, and tags or newlines inside gradients. |
+| `Component` | MiniMessage `componentColors()` output, decoration negation instead of `<reset>`, and preserving open `<click>`/`<hover>` tags. |
+| `Golden` | Golden snapshot (`test/golden.txt`) pinning every conversion mode so refactors never silently alter output (`XALI_GOLDEN=update` refreshes it intentionally). |
+| `Resolvers` | Verifies extension functions delegate directly to each resolver `object` and tests `String`, collection, and array overloads. |
+| `Benchmark` | Timing run over random strings (prints metrics without assertions). |
 
-`color` targets Java 8, so avoid APIs newer than that. `NamedColor.kt` is a large table of names; add a name there
-rather than in callers.
+`color` targets Java 8, so never use Java 9+ APIs here. `NamedColor.kt` holds the canonical table of color names — add new names there instead of inside callers.
 
 **Changing a conversion**
 
-1. Change the resolver of the format, not the extension function that calls it.
-2. Run `:color:test`. A golden test pins what every conversion does, so a failure shows what changed in the output.
-   Update the expected text only when the change is meant, and say so in the commit message: plugins see it at the next
-   release.
-3. Document a new format in [Formats](#formats), and release `color` before `util`, see [Releasing](../README.md#releasing).
+1. Edit the format's resolver rather than the extension function wrapping it.
+2. Run `./gradlew :util:color:test` (or `./gradlew :color:test` standalone). `Golden` fails whenever output changes so you can review the diff carefully. Update `test/golden.txt` (`XALI_GOLDEN=update`) only when the change is intentional, and note it in the commit message.
+3. Document any new syntax in [Formats](#formats), and release `color` before `strings` and `common` — see [Publishing](../README.md#publishing).
 
 ## See also
 
-- [util](../util/README.md) — builds on `color` for messages
-- [XaliChat](../chat/README.md#formatting-syntax) — the syntax as players see it
-- [Root README](../README.md#releasing) — publishing and pins
+- [`xali-util`](../README.md) — parent library family that builds on `color`
+- [`xali-strings`](../strings/README.md) — compile-time constants and safe placeholder filling
+- [XaliChat formatting syntax](https://github.com/Xalitoria/xali-chat#formatting-syntax) — how players write these codes in chat
+- [Publishing](../README.md#publishing) — release order and catalog pins
 
 ## External resources
 
-- [MiniMessage format](https://docs.advntr.dev/minimessage/format.html) — the tags the `component...` functions write
-- [Mixbox](https://github.com/scrtwpns/mixbox) — the pigment mixing behind `Color`
+- [MiniMessage format](https://docs.advntr.dev/minimessage/format.html) — the tag format written by `component...`
+- [Mixbox](https://github.com/scrtwpns/mixbox) — the pigment-mixing library behind `Color`
+
+## License
+
+Copyright (C) 2026 Xalitoria. Xalitoria's code in `xali-color` is licensed under the **Mozilla Public License Version 2.0** (`MPL-2.0`), see [`../LICENSE`](../LICENSE).
+
+> [!NOTE]
+> `xali-color` depends on [Mixbox](https://scrtwpns.com/mixbox/) (`com.scrtwpns:mixbox`), which is licensed under **CC BY-NC 4.0** (non-commercial use only). Commercial users must replace the Mixbox dependency or obtain a commercial license from Secret Weapons.

@@ -1,50 +1,57 @@
 # xali-util
 
-**xali-util** is the family of libraries the Xali plugins share, split by platform so Velocity proxies and `common`
-modules never pull Paper or Bukkit classes onto their classpath:
+**xali-util** is the shared family of 8 Kotlin libraries used by Xalitoria's Minecraft plugins. Splitting it by platform keeps Paper and Bukkit classes off Velocity proxies and out of shared `common` modules.
 
-- [`common`](#usage) (`com.xalitoria.util:common`, Java 11) — platform-independent helpers: Adventure `Audience` and `Logger`
-  messaging, `Pager`, `LocalizedPlaceholders`, `SafeFiller`, `YamlFile`, `DatabaseConfig`, `OfflineCache`, `ForwardingSecret`,
-  leaderboard `Period`/`PeriodClock`, durations/ticks, and `com.xalitoria.util.serial.message` (`State`, `Recipient`, `StringList`).
-- [`paper`](#usage) (`com.xalitoria.util:paper`, Java 11) — depends on `common` and adds Paper/Folia helpers: Folia-safe
-  schedulers, Brigadier helpers, player/vanish visibility, built-in player/world/time placeholders, `Location`/`Vector`
-  serializers, and relational Bukkit `Recipient` extensions.
-- [`velocity`](#usage) (`com.xalitoria.util:velocity`, Java 17) — depends on `common` and adds Velocity proxy helpers:
-  Brigadier command/permission helpers, scheduler and coroutine scope helpers, SLF4J logger formatting, and Velocity
-  `Player` `Recipient` extensions.
+| Artifact (`com.xalitoria.util:...`) | Version | Java | Package | What it provides |
+|---|---:|---:|---|---|
+| [`color`](color/README.md) | `0.4.0` | 8 | `com.xalitoria.util.color` | Parses, mixes, converts, and strips Minecraft color codes, hex codes, CMI gradients, and named colors (Adventure-free). |
+| [`strings`](strings/README.md) | `0.1.0` | 11 | `com.xalitoria.util.strings` | Compile-time English message constants, `SafeFiller`, `LocalizedPlaceholders`, `TimeWords`, `Pager`/`PageMeta`, and MiniMessage escaping (Adventure-free). |
+| `common` | `0.13.0` | 11 | `com.xalitoria.util.*` | Builds on `strings` and `color`; adds Adventure messaging, `YamlFile` configs, `DatabaseConfig`, `OfflineCache`, `ForwardingSecret`, leaderboard `Period`/`PeriodClock`, durations, and message serializers. |
+| `paper` | `0.13.0` | 11 | `com.xalitoria.util.paper.*` | Builds on `common`; adds Folia-safe schedulers, Paper Brigadier command helpers, vanish-aware player lookups, built-in player placeholders, and `Location`/`Vector`/`BlockPos` serializers. |
+| `velocity` | `0.13.0` | 17 | `com.xalitoria.util.velocity.*` | Builds on `common`; adds Velocity Brigadier command helpers, proxy schedulers, coroutine scopes, SLF4J messaging, and `Player` recipient extensions. |
+| [`link`](#link-signed-plugin-messages) | `0.2.0` | 11 | `com.xalitoria.util.link` | JDK-only HMAC-SHA256 signed frames (`SignedFrames`) for Paper-to-Velocity plugin messaging. |
+| [`database`](#database-opening-a-plugins-database) | `0.2.6` | 17 | `com.xalitoria.util.database` | Builds on `common`; opens HikariCP and Exposed database pools for SQLite, MariaDB, and MySQL with migrations and suspending transactions. |
+| [`redis`](#redis-auto-reconnecting-client-and-versioned-hashes) | `0.1.3` | 17 | `com.xalitoria.util.redis` | Standalone Jedis reconnect loop (`RedisLink`) and newest-write-wins shared hash (`VersionedHash`). |
 
-Four sibling libraries live in this repository and are published on their own under `com.xalitoria`: [`color`](color/README.md),
-[`link`](#link-signed-plugin-messages), [`database`](#database-opening-a-plugins-database) and
-[`redis`](#redis-a-connection-that-is-kept-and-values-where-the-newest-save-wins).
-Their packages are `com.xalitoria.util.color`, `com.xalitoria.util.link`, `com.xalitoria.util.database` and `com.xalitoria.util.redis`.
+**AI assistance:** We use AI to help write code, tests, and docs. A human carefully reviews and tests everything before release.
+
+> [!WARNING]
+> **0.x.x library versions can change:** Every library in `xali-util` is on a `0.x.x` version. Public APIs and helpers can change cleanly on a minor bump with no backward-compatibility shims. Pin exact versions in the catalog and check the release notes or commit log before upgrading.
 
 ## Contents
 
-- [Installation](#installation)
-- [Usage](#usage), with the packages, reading a configuration file and scheduling on Paper and Folia
-- [`link`](#link-signed-plugin-messages), [`database`](#database-opening-a-plugins-database) and [`redis`](#redis-a-connection-that-is-kept-and-values-where-the-newest-save-wins), the libraries that come with it
+- [Installation](#installation): [Requirements](#requirements), [Using the library](#using-the-library), [Publishing](#publishing)
+- [Usage](#usage): [Leaderboard periods](#leaderboard-periods), [Filling a message](#filling-a-message), [Player placeholders](#player-placeholders), [Reading a configuration file](#reading-a-configuration-file), [Scheduling on Paper and Folia](#scheduling-on-paper-and-folia)
+- [`link`: signed plugin messages](#link-signed-plugin-messages)
+- [`database`: opening a plugin's database](#database-opening-a-plugins-database)
+- [`redis`: auto-reconnecting client and versioned hashes](#redis-auto-reconnecting-client-and-versioned-hashes)
+- [Troubleshooting](#troubleshooting)
 - [Development](#development)
 - [See also](#see-also)
+- [External resources](#external-resources)
+- [License](#license)
 
 ## Installation
 
 ### Requirements
 
-- Java 11 or later at run time. The Paper-specific helpers need the Paper API on the classpath (`compileOnly`).
-- `kotlinx.serialization`, kaml, coroutines and Adventure come with the library (`api`).
+Each artifact targets the lowest Java version its consumers need:
+
+- **Java 8+:** `color`
+- **Java 11+:** `strings`, `common`, `paper`, `link`
+- **Java 17+:** `velocity`, `database`, `redis`
+
+Platform helpers (`paper`, `velocity`) expect their server API on the classpath (`compileOnly`). `kotlinx.serialization`, `kaml` (the Kotlin YAML serializer), Kotlin coroutines, and Adventure come in transitively via `api(...)` dependencies on `common`.
 
 ### Using the library
 
-The plugins use `util` as published artifacts declared in the version catalog (`libs.xalicraft.util.common`,
-`libs.xalicraft.util.paper`, and `libs.xalicraft.util.velocity` in `xali-gradle/libs.versions.toml`). A platform plugin
-lists its platform artifact with `api(...)` (which re-exports `common`), so the server or proxy downloads it when the
-plugin loads (see the [Gradle plugin](../xali-gradle/README.md#loading-libraries)):
+Plugins reference these libraries through the shared version catalog (`libs.xali.util.*` in `xali-gradle/libs.versions.toml`). Add your platform library with `api(...)` so Paper or Velocity downloads it automatically when the plugin starts (see [Loading libraries](../xali-gradle/README.md#loading-libraries)):
 
 **File** `chat/paper/build.gradle.kts`
 
 ```kotlin
 dependencies {
-    api(libs.xalicraft.util.paper)
+    api(libs.xali.util.paper)
 }
 ```
 
@@ -52,7 +59,7 @@ dependencies {
 
 ```kotlin
 dependencies {
-    api(libs.xalicraft.util.velocity)
+    api(libs.xali.util.velocity)
 }
 ```
 
@@ -60,308 +67,310 @@ dependencies {
 
 ```kotlin
 dependencies {
-    compileOnly(libs.xalicraft.util.common)
+    compileOnly(libs.xali.util.common)
 }
 ```
 
-`util:common` builds on [`color`](color/README.md), which lives in this repository (`util/color`) and is published on its own; its pom names the
-`color` version it was built against.
+`util:common` builds on [`strings`](strings/README.md) and [`color`](color/README.md). Each library's POM records the exact sibling versions it was built against.
 
-In the workspace the plugins compile and test against the checked-out `util`, so a change to it is seen at once (see
-[Live libraries](../README.md#live-libraries)). Outside the workspace they depend on the coordinates, so a change reaches
-them only after it is published. To try one, publish it to the local Maven repository and build the plugin again:
+Inside the `xali` workspace, sibling plugins compile and test directly against your checked-out `util` sources (see [Live libraries](../README.md#live-libraries)). Outside the workspace, standalone builds resolve published coordinates. To test local changes from a standalone repo before releasing, publish locally to `~/.m2`:
 
 ```console
-user $ ./gradlew publishToMavenLocal
+user $ ./gradlew :util:publishToMavenLocal    # from the xali workspace root
+user $ ./gradlew publishToMavenLocal          # from a standalone xali-util checkout
 ```
-
-After a release, raise the versions in `xali-gradle/libs.versions.toml`.
 
 ### Publishing
 
-Publish `color` first, then `common`, then `paper`, `velocity`, and `database` (their POMs name the versions they were
-built against). `link` and `redis` have no Xali dependency and can go at any time.
+Publish in bottom-up order so each POM's sibling dependency already exists on Maven: `color` -> `strings` -> `common` -> `paper`, `velocity`, and `database`. `link` and `redis` have no Xali dependencies and can publish in any order.
 
 ```console
-user $ ./gradlew :util:color:publish :util:common:publish :util:paper:publish :util:velocity:publish :util:link:publish :util:database:publish :util:redis:publish
+user $ ./gradlew :util:color:publish :util:strings:publish :util:common:publish :util:paper:publish :util:velocity:publish :util:link:publish :util:database:publish :util:redis:publish
 ```
 
-The artifact goes to `https://maven.xali.host/releases`. The credentials are read from the environment variables
-`MAVEN_USER` and `MAVEN_TOKEN`, or the Gradle properties `maven.user` and `maven.token`. A release can be overwritten,
-but a server that already downloaded it keeps its copy until `libraries/com/xalitoria/util/<part>/<version>` is deleted. Then raise
-`xalicraft-util-common`, `xalicraft-util-paper`, and `xalicraft-util-velocity` in `xali-gradle/libs.versions.toml`.
+From a standalone `xali-util` checkout, run the same tasks without the `:util` prefix (`./gradlew :color:publish :strings:publish :common:publish ...`).
+
+Artifacts upload to `https://maven.xali.host/releases` using `MAVEN_USER` and `MAVEN_TOKEN` (or Gradle properties `maven.user` and `maven.token`). Never overwrite an already-published version casually — servers cache downloaded jars under `libraries/com/xalitoria/util/<part>/<version>`. After releasing, bump the matching pins in `xali-gradle/libs.versions.toml`: `xali-util-color`, `xali-util-strings`, `xali-util-common`, `xali-util-paper`, `xali-util-velocity`, `xali-util-link`, `xali-util-database`, and `xali-util-redis`.
 
 ## Usage
 
-All packages are under `com.xalitoria.util`.
+All packages live under `com.xalitoria.util`. A few quick terms used below: **Brigadier** is Minecraft's command parser and tab-completion engine, **kaml** is the YAML library behind `YamlFile`, and a **relational recipient** is a configurable message that can show different text to the sender and the target player.
 
-| Package | Module | Holds |
+| Package | Artifact | What it holds |
 |---|---|---|
-| `bukkit` | `paper` | Scheduler helpers that run on Paper and on Folia (see below), `Plugin.coroutineScope()` and `Plugin.runConsoleCommand()`, permission helpers (`Permissible.hasAnyPermission` and others), player lookup and visibility (`Server.findOnlinePlayer`, `findKnownPlayer`, `visiblePlayers`, `visiblePlayerNames`, `Player.isVanished`, `Player.isVisibleTo`, `CommandSender.seesVanished`, `OfflinePlayer.nameOrId`), the `SenderPlayer` and `TargetPlayer` aliases, and the Brigadier helpers `nextArg`, `orElse` (with `CommandResult.PASS()` as `1`, Brigadier's success, and `FAIL()` as `0`), `getPlayer`, `suggestMatching` and `Commands.register(plugin, ...)`, which warns about a command name that another plugin holds. |
-| `bukkit.placeholder` | `paper` | `PlayerPlaceholder` and the player, time and world placeholders, see [Player placeholders](#player-placeholders). |
-| `velocity` | `velocity` | Velocity Brigadier helpers (`CommandResult`, `nextArg`, `orElse`, `suggestMatching`, `PermissionSubject.hasOptionalPermission`/`hasPermission`/`hasAnyPermission`, `CommandManager.registerBrigadier`), `ProxyServer.runTask`/`runTaskLater`/`runTaskTimer`, `ProxyServer.findOnlinePlayer`, `velocityCoroutineScope`, and `forwardingSecret(dataDirectory)`. |
-| `message` | `common` (`velocity` adds SLF4J) | `send`, `pass`, `info`, `warn` and `fail` for Adventure `Audience` and `java.util.logging.Logger` (and SLF4J `Logger` `send`, `pass`, `sendInfo`, `sendWarn`, `fail` in `util:velocity`), colored with `PASS_COLOR` and the others; `formatArgs` (`{0}`, `{1}`), `String.toComponent()`, `String.verbatim()`, `Pager`, `Placeholderable`, `LocalizedPlaceholders`, `TimeWords`, `PageMeta`, and `SafeFiller`. |
-| `config` | `common` (`velocity` adds SLF4J) | `YamlFile<T>` (a YAML file read and written through kaml; missing files are created from defaults, unknown keys ignored, `loadValidated` validates before updating `data`), `ConfigErrors` / `ConfigLoadException` / `Logger.logConfigError` (clean line/column/key-path error formatting with source snippets, omitting stack traces unless debug is on), and `DatabaseConfig` (`DatabaseType`, `DatabaseSettings`, JDBC URL/driver). |
-| `serial` | `common` (`paper` adds `Location`, `Vector`, Bukkit `Recipient`; `velocity` adds Velocity `Recipient`) | Serializers for `BigDecimal`, `UUID`, `Location`, `Vector`, and `serial.message` (`State`, `Recipient`, `StringList`) for configurable messages. |
-| `kotlin` | `common` | Collection helpers such as `toggle` and `stringFilter`, `parseDuration(key, text)`, and `ticks { interval }`, a `Flow` that emits every interval and reads it again each cycle. |
-| `time` | `common` | The periods of a leaderboard, see [Leaderboard periods](#leaderboard-periods). |
-| `cache` | `common` | `OfflineCache<K, T>`: what a database holds of a key, kept in memory for what must not wait for it (a placeholder on a region thread). |
-| `proxy` | `common` | `ForwardingSecret`: Velocity's forwarding secret as a server (`ofServer`, from `config/paper-global.yml`) and as the proxy (`ofProxy`, from the environment or `velocity.toml`). `Plugin.forwardingSecret()` (`paper`) and `forwardingSecret(dataDirectory)` (`velocity`) wrap it. |
+| `paper` | `paper` | Folia-safe schedulers (see below), `Plugin.coroutineScope()`, `Plugin.runConsoleCommand()`, permission checks (`hasAnyPermission`), vanish-aware player lookup (`findOnlinePlayer`, `visiblePlayers`, `isVanished`, `isVisibleTo`, `seesVanished`), and Brigadier helpers (`nextArg`, `orElse`, `CommandResult`, `getPlayer`, `suggestMatching`, `suggestLastToken`, `withAndWithoutX`, `Commands.register`). |
+| `paper.placeholder` | `paper` | `PlayerPlaceholder` and built-in player, world, and time placeholders (see [Player placeholders](#player-placeholders)). |
+| `paper.message` | `paper` | Bukkit relational `Recipient` extensions (`toSender`, `toTarget`, `message`). |
+| `paper.serial` | `paper` | Serializers and converters for Bukkit `Location`, `Vector`, and `BlockPos` (`LocationData`, `LocationSerializer`, `XLocation`, `VectorSerializer`, `XVector`, `blockPos`, `BlockPos.toLocation`, `toCenterLocation`, `toPaperPosition`, `toJoml`, `blockIn`, `Block.position`). |
+| `velocity` | `velocity` | Velocity Brigadier helpers (`CommandResult`, `nextArg`, `orElse`, `suggestMatching`, `registerBrigadier`), permission checks (`hasOptionalPermission`, `hasPermission`, `hasAnyPermission`), `ProxyServer.runTask`/`runTaskLater`/`runTaskTimer`, `findOnlinePlayer`, `velocityCoroutineScope`, and `forwardingSecret(dataDirectory)`. |
+| `velocity.config` | `velocity` | SLF4J `Logger.logConfigError(...)`. |
+| `velocity.message` | `velocity` | SLF4J `Logger` messaging (`send`, `pass`, `sendInfo`, `sendWarn`, `fail`) and Velocity `Player` `Recipient` extensions (`toSender`, `toTarget`, `message`). |
+| `strings` | `strings` | Compile-time English constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `SafeFiller`, `LocalizedPlaceholders`, `TimeWords`, `localeOf`, `Pager`, `PageMeta`, `Placeholderable`, `formatArgs`, `verbatim()`, `escapeTagOpenings()`, and `escapeUnclosedTags()`. |
+| `message` | `common` | Colored messaging (`send`, `pass`, `info`, `warn`, `fail`) for Adventure `Audience` and `java.util.logging.Logger`, `String.toComponent()`, and `Audience.send(message, LocalizedPlaceholders)`. |
+| `config` | `common` | `YamlFile<T>` (creates missing files from defaults, ignores unknown keys, supports `loadValidated`), clean line/column YAML error reports (`ConfigErrors`, `ConfigLoadException`, `logConfigError`), and `DatabaseConfig` (`DatabaseType`, `DatabaseSettings`). |
+| `serial` | `common` | Serializers for `BigDecimal`, `UUID`, and platform-independent `BlockPos`, plus `serial.message` (`State`, `Recipient`, `StringList`). |
+| `kotlin` | `common` | Collection helpers (`toggle`, `stringFilter`), `parseDuration(key, text)`, and `ticks { interval }` (a `Flow` that re-reads its interval each tick cycle). |
+| `time` | `common` | Leaderboard time windows (see [Leaderboard periods](#leaderboard-periods)). |
+| `cache` | `common` | `OfflineCache<K, T>` — in-memory cache of database values for code that cannot block (such as placeholders on a region thread). |
+| `proxy` | `common` | `ForwardingSecret` — reads Velocity's forwarding secret on Paper (`ofServer`, from `config/paper-global.yml`) and on Velocity (`ofProxy`, from environment or `velocity.toml`). |
 
 ### Leaderboard periods
 
-`Period` is the stretch of time a leaderboard counts: the calendar `day`, `week`, `month` and `year` of the server's clock (this
-week is the 25th, this year is 2026), the `rolling_day`, `rolling_week`, `rolling_month` and `rolling_year` (the last 24 hours, 7, 30 and
-365 days, ending now), and `all`. `PeriodClock` turns one into a `Window` (`from` included, `until` not) in a time zone and with a
-first day of the week; every plugin that ranks something over time reads the same window and asks its database for the rows whose
-timestamp is in it, so no board is ever reset.
+`Period` defines the time range a leaderboard counts:
+
+- **Calendar periods:** `day`, `week`, `month`, and `year` in the server's time zone (for example, `week` starts at 00:00 on your configured first day of the week, and `year` starts January 1 at 00:00).
+- **Rolling periods:** `rolling_day`, `rolling_week`, `rolling_month`, and `rolling_year` (the past 24 hours, 7 days, 30 days, or 365 days ending right now).
+- **All time:** `all`.
+
+`PeriodClock` turns any `Period` into a `Window` (`from` inclusive, `until` exclusive). Every plugin queries its event table for rows inside that window, so leaderboards never need manual resets.
 
 ```kotlin
-val clock = PeriodClock.of(config.timeZone, config.weekStartsOn)      // "" is the server's own zone; throws, naming the key, when wrong
-val window = clock.window(Period.WEEK)                                // Monday 00:00 to next Monday 00:00 of the server's clock
-Table.selectAll().where { (Table.at greaterEq window.from) and (Table.at less window.until) }
+// Empty zone uses the server's default zone; throws a message naming the config key if invalid
+val clock = PeriodClock.of(zone = "", weekStartsOn = "MONDAY")
+val window = clock.window(Period.WEEK)
 
-Period.split("rolling_week_3_name")                                   // Split(ROLLING_WEEK, "3_name"), for a placeholder
-Snapshot(window, entries).at(now)                                     // empty once a calendar period has ended, until read again
+// Query any Exposed event table whose timestamp column is UTC epoch milliseconds
+EventTable.selectAll().where { (EventTable.at greaterEq window.from) and (EventTable.at less window.until) }
+
+Period.split("rolling_week_3_name") // Split(ROLLING_WEEK, "3_name") for PlaceholderAPI
+Snapshot(window, entries).at(now)   // Returns empty once a calendar period rolls over
 ```
 
-A calendar day is 23 or 25 hours long where the clocks change, which is why a window is worked out for the moment it is asked and not kept.
-`clock.nextBoundary()` is the next midnight, when a board that is kept in memory has to be read again.
+Because daylight saving time makes some calendar days 23 or 25 hours long, always compute the window for the current instant rather than caching its length. `clock.nextBoundary()` gives the next midnight so cached boards know when to refresh.
 
-**Filling a message**
+### Filling a message
 
-`formatArgs` fills `{0}`, `{1}`. For named values that a language can format and reorder, use `LocalizedPlaceholders`: it has a locale and the
-`TimeWords` of the language file, and a template says how each value is written.
+Use `formatArgs` (`{0}`, `{1}`) only for internal debug logs. For player-facing text that translators can reorder and format for their language, use `LocalizedPlaceholders` or `SafeFiller`:
 
 ```kotlin
 val placeholders = LocalizedPlaceholders(localeOf(config.language), messages.words)
-    .with("player", name).with("votes", 1234L).with("played", 3900L)
+    .with("player", name)
+    .with("votes", 1234L)
+    .with("played", 3900L)
 
 placeholders.fill("{player} has {votes|number} {votes|plural:vote,votes} and played {played|duration}")
 // en-us: "Steve has 1,234 votes and played 1 hour 5 minutes"
-// de-de, with German TimeWords: "Steve has 1.234 votes and played 1 Stunde, 5 Minuten"
+// de-de (with German TimeWords): "Steve has 1.234 votes and played 1 Stunde, 5 Minuten"
 ```
 
-| Format | Value | Writes |
+| Format | Input value | Output |
 |---|---|---|
 | *(none)* | anything | `toString()` |
-| `number`, `number:2` | a number | grouped by the locale, with at most that many decimals |
-| `duration`, `duration:ms` | seconds, milliseconds | the words of `TimeWords`, "1 hour 5 minutes" |
-| `plural:one,other` | a number | the first for 1, the second otherwise |
-| `date`, `date:pattern` | milliseconds or an `Instant` | in UTC, with the locale's names; the default is `yyyy-MM-dd` |
-| `upper`, `lower` | anything | in the locale's case |
+| `number`, `number:2` | a number | Grouped for the locale, with up to that many decimal places |
+| `duration`, `duration:ms` | seconds or milliseconds | Words from `TimeWords` (for example, `"1 hour 5 minutes"`) |
+| `plural:one,other` | a number | `one` when the number is `1`, `other` otherwise |
+| `date`, `date:pattern` | epoch milliseconds or `Instant` | UTC date formatted for the locale (default `yyyy-MM-dd`) |
+| `upper`, `lower` | anything | Locale-aware uppercase or lowercase |
 
-A name without a value, and an unknown format, are left as written, so `{0}` still works in the same message. `LocalizedPlaceholders` is
-a `Placeholderable`, with a prefix for the names. `TimeWords` is what a language file holds for the units of a time (`day`,
-`days`... and the `separator`); XaliPlaytime, XaliRefer and XaliRedeem use it as their `words`, and XaliVote fills its messages with
-`LocalizedPlaceholders`.
+Unknown placeholder names and unknown format specs are left untouched, so legacy `{0}` placeholders still work in the same template. `TimeWords` stores the localized duration unit words (`day`, `days`, ..., `separator`) in a plugin's language file.
 
-`SafeFiller` is what a plugin fills a message with: a `LocalizedPlaceholders` that makes every value but a number or a time `verbatim()`,
-so a player's name or reason cannot bring a click action with it. `verbatim()` takes color codes and gradients out until none are left
-(`&&aa` is a code inside a code) and escapes every `<` that could open a tag, also one that is not closed in the value, since a `->` of the
-template or the next value would close it. `a < b` and `<3` are left alone. Its result is for MiniMessage. For text that keeps some
-formatting, such as chat cut to what its writer may use, `escapeUnclosedTags()` leaves whole tags and escapes the open ones; strip such
-text again for as long as stripping changes it. `fillExcept` leaves out the names of values that are formatted text the admin wrote. A paged
-view takes a `PageMeta`, made from a `Pager` or from the count a database returned, through `fillPage`:
+**Always use `SafeFiller` for player-facing messages.** It wraps `LocalizedPlaceholders` and automatically runs `verbatim()` on every text value (numbers and durations stay formatted):
+
+- `verbatim()` strips nested color codes and CMI gradients until nothing changes (`&&aa` cannot smuggle a code through), then escapes any `<` that could open a MiniMessage tag — even unclosed ones that a later `>` might close. Plain math or hearts like `a < b` and `<3` stay readable.
+- `escapeUnclosedTags()` is for chat messages that allow some formatting: it keeps valid tags while escaping broken or half-open ones.
+- `fillExcept` skips `verbatim()` for specific keys that hold admin-written formatted text (like a crate display name).
+- `fillPage` fills pagination headers from a `PageMeta`:
 
 ```kotlin
-val page = PageMeta.of(count, requested, perPage)                     // page.offset is what the query skips
+val page = PageMeta.of(count, requested, perPage) // page.offset tells SQL how many rows to skip
 filler.fillPage(messages.header, page, "xaliexample top", "player" to name)
 ```
 
-| Name | Holds |
+| Token | Value |
 |---|---|
-| `{previous_page}`, `{current_page}`, `{next_page}`, `{last_page}` | page numbers, never outside the list |
-| `{per_page}`, `{elements}` | how many to a page, and how many in all |
-| `{command}` | the command that shows the list, without the page, for `<click:run_command:'/{command} {next_page}'>` |
+| `{previous_page}`, `{current_page}`, `{next_page}`, `{last_page}` | Clamped 1-based page numbers |
+| `{per_page}`, `{elements}` | Items per page and total matching items |
+| `{command}` | Command prefix without the page number (for `<click:run_command:'/{command} {next_page}'>`) |
 
-**Player placeholders**
+### Player placeholders
 
-`player.placeholderable.setPlaceholders(text)` fills `{player_<name>}` (with another prefix, `setPlaceholders(text, "target_")`), and
-`PlayerPlaceholder.set(player, text)` does it through the replaceable `parser`. The names are those of PlaceholderAPI's Player
-expansion (`%player_<name>%`), so a text moves between the two. A value is only worked out when the text uses it, a name that is not
-known is left as written, and a value that is not there is empty. Booleans are `true` or `false`. Call it on the player's thread.
+`player.placeholderable.setPlaceholders(text)` replaces `{player_<name>}` tokens (pass another prefix like `"target_"` for `{target_<name>}`), and `PlayerPlaceholder.set(player, text)` runs the same lookup through a swappable `parser`. Names match PlaceholderAPI's Player expansion (`%player_<name>%`) so templates move cleanly between them.
 
-The names of items (`item_in_hand_name`, `armor_<slot>_name`) keep their colors and have their `<` escaped: anyone can name an item on an
-anvil.
+Values are computed lazily only when the text uses them. Unknown names stay as written, missing values become empty, and booleans print `true` or `false`. Call this on the player's owning thread. Item names (`item_in_hand_name`, `armor_<slot>_name`) keep their colors while escaping `<`, because players can rename items on an anvil.
 
 | Group | Names |
 |---|---|
 | Who | `name`, `display_name` (`displayname`), `display_name_plain`, `list_name`, `custom_name`, `uuid`, `uuid_dashed` (`unique_id`), `ip`, `game_mode` (`gamemode`), `locale`, `locale_short`, `locale_country`, `locale_display_country`, `locale_display_name`, `client_brand` |
-| Where | `world`, `world_type`, `x`, `y`, `z`, `x_long`, `y_long`, `z_long`, `yaw`, `pitch`, `direction`, `direction_xz`, `biome`, `biome_capitalized`, `light_level`, `block_underneath`, `compass_x`, `compass_y`, `compass_z`, `compass_world`, and `location_*` |
+| Where | `world`, `world_type`, `x`, `y`, `z`, `x_long`, `y_long`, `z_long`, `yaw`, `pitch`, `direction`, `direction_xz`, `biome`, `biome_capitalized`, `light_level`, `block_underneath`, `compass_x`, `compass_y`, `compass_z`, `compass_world`, `location_*` |
 | Health | `health`, `health_rounded`, `health_scale`, `health_boost`, `has_health_boost`, `max_health`, `max_health_rounded`, `absorption`, `last_damage`, `food_level`, `saturation`, `max_air`, `remaining_air`, `no_damage_ticks`, `max_no_damage_ticks`, `has_potioneffect_<effect>` |
 | Experience | `level`, `exp`, `exp_to_level`, `current_exp`, `total_exp` |
 | State | `is_flying`, `is_sneaking`, `is_sprinting`, `is_on_ground`, `is_sleeping`, `is_conversing`, `is_dead`, `is_leashed`, `is_inside_vehicle`, `allow_flight`, `can_pickup_items`, `walk_speed`, `fly_speed`, `sleep_ticks`, `has_permission_<permission>` |
-| Items | `item_in_hand`, `item_in_hand_name`, `item_in_hand_data`, `item_in_hand_durability`, `item_in_hand_level_<enchantment>`, the same for `item_in_offhand`, `armor_<helmet,chestplate,leggings,boots>_<name,data,durability>`, `has_empty_slot`, `empty_slots` |
+| Items | `item_in_hand`, `item_in_hand_name`, `item_in_hand_data`, `item_in_hand_durability`, `item_in_hand_level_<enchantment>`, same for `item_in_offhand`, `armor_<helmet,chestplate,leggings,boots>_<name,data,durability>`, `has_empty_slot`, `empty_slots` |
 | Time | `time`, `time_offset`, `world_time`, `world_time_12`, `world_time_24`, `thunder_duration`, `weather_duration`, `ticks_lived`, `seconds_lived`, `minutes_lived` |
-| Connection | `ping`, `colored_ping`, `ping_<player>`, `colored_ping_<player>` (0 for a player who is not online) |
+| Connection | `ping`, `colored_ping`, `ping_<player>`, `colored_ping_<player>` (`0` if offline) |
 
-`offlinePlayer.placeholderable` has the ones that a player who is not online has too: `name`, `uuid`, `uuid_dashed`, `has_played_before`,
-`online`, `is_whitelisted`, `is_banned`, `is_op`, `first_join` (`first_played`, in milliseconds), `first_join_date`
-(`first_played_formatted`, `MM/dd/yy HH:mm:ss` in the server's time zone), `last_join`, `last_join_date` (and `last_played`,
-`last_played_formatted`) and `bed_x`, `bed_y`, `bed_z` and `bed_world`.
+`offlinePlayer.placeholderable` supports offline fields too: `name`, `uuid`, `uuid_dashed`, `has_played_before`, `online`, `is_whitelisted`, `is_banned`, `is_op`, `first_join` (`first_played`, ms), `first_join_date` (`first_played_formatted`), `last_join`, `last_join_date` (`last_played`, `last_played_formatted`), and `bed_x`, `bed_y`, `bed_z`, `bed_world`.
 
-Where the names were here before this list was made, they keep what they had, so a text that uses them does not change:
+A few names differ slightly from PlaceholderAPI for historical consistency:
 
-| Name | Here | PlaceholderAPI |
+| Name | `xali-util` | PlaceholderAPI |
 |---|---|---|
-| `uuid` | Without dashes (`uuid_dashed` has them). | With dashes. |
-| `absorption` | The amount, `0.0`. | A whole number. |
-| `locale` | The language tag, `en-US`. | `en_US`. |
-| `total_exp` | The points the player has now (also `current_exp`). | The total they ever earned. |
-| `colored_ping` | Green up to 50 ms, yellow up to 100, red above; written with `§` codes. | The same, with colors and limits from its configuration. |
-| `*_date` | `MM/dd/yy HH:mm:ss`, empty for a player who never played. | The pattern of its configuration. |
+| `uuid` | No dashes (`uuid_dashed` includes dashes) | With dashes |
+| `absorption` | Decimal (`0.0`) | Whole number |
+| `locale` | Hyphenated tag (`en-US`) | Underscored (`en_US`) |
+| `total_exp` | Current experience points (same as `current_exp`) | Total lifetime experience |
+| `colored_ping` | Green `<= 50 ms`, yellow `<= 100 ms`, red above (`§` codes) | Configurable thresholds and colors |
+| `*_date` | `MM/dd/yy HH:mm:ss` (empty if never played) | Configurable pattern |
 
-`server` and `servername` are not here, as PlaceholderAPI only answers them with a note that they moved.
+`server` and `servername` are intentionally omitted because PlaceholderAPI deprecated them.
 
-**Reading a configuration file**
+### Reading a configuration file
 
 ```kotlin
 val config = YamlFile(dataPath.resolve("config.yml"), MainConfig.serializer(), ::MainConfig)
-config.load()                       // strict load: writes defaults when missing, throws on parse error (for /reload)
-config.loadOrBackup { bak, err ->   // startup/upgrade load: moves a broken/incompatible file to .bak and writes defaults
+config.load()                       // Strict load: creates defaults if missing, throws on error (best for /reload)
+config.loadOrBackup { bak, err ->   // Startup load: backs up broken files to .bak and writes clean defaults
     logger.warning("Backed up broken config to ${bak.fileName}: ${err.message}")
 }
-config.data.language                // the current values
+val lang = config.data.language
 ```
 
-**Scheduling on Paper and Folia**
+### Scheduling on Paper and Folia
 
-The Bukkit scheduler does not exist on Folia, where code must run on the thread that owns what it touches. The helpers
-in `com.xalitoria.util.bukkit` use Paper's own global, region, entity and async schedulers, which Paper implements too,
-so the same call runs on both (on Paper everything but the async ones is the main thread, a tick later). Pick by what the
-code touches:
+Folia removes the old Bukkit scheduler because each region of the world runs on its own thread. The helpers in `com.xalitoria.util.paper` wrap Paper's global, region, entity, and async schedulers so the same code runs cleanly on both Paper and Folia:
 
-| Touches | Use | Runs on |
+| What your code touches | Helper to call | Where it runs |
 |---|---|---|
-| One player or entity | `entity.runTask(plugin) { }`, `runTaskLater(plugin, ticks)`, `runTaskTimer(plugin, delay, period)` | The entity's thread (its region on Folia). Does nothing if it is gone. |
-| The world at a place | `location.runTask(plugin) { }`, `runTaskLater`, `runTaskTimer` | The thread that owns that chunk. |
-| Neither (console commands, plugin state) | `plugin.runTask { }`, `runTaskLater(ticks)`, `runTaskTimer(delay, period)` | The main thread; on Folia the global region, which owns no players or blocks. |
-| No server state | `plugin.runTaskAsynchronously { }` and the `Later` and `Timer` variants | A worker thread. |
-| A command sender, who may be the console | `sender.runOwned(plugin) { }`, `runOwnedLater(plugin, ticks)` | The player's own thread, or the global region for the console. |
+| One player or entity | `entity.runTask(plugin) { }`, `runTaskLater(plugin, ticks)`, `runTaskTimer(plugin, delay, period)` | The entity's owning thread (skipped if the entity is gone). |
+| World or blocks at a spot | `location.runTask(plugin) { }`, `runTaskLater`, `runTaskTimer` | The thread that owns that chunk's region. |
+| Console or plugin state only | `plugin.runTask { }`, `runTaskLater(ticks)`, `runTaskTimer(delay, period)` | Main thread on Paper; global region on Folia (never touch players/blocks here). |
+| No server state (DB, HTTP, files) | `plugin.runTaskAsynchronously { }` (plus `Later` and `Timer`) | Async worker thread. |
+| A `CommandSender` (player or console) | `sender.runOwned(plugin) { }`, `runOwnedLater(plugin, ticks)` | The player's thread, or the global region for console. |
 
-The block receives a `TaskContext` (`cancel()`, `isCancelled`, `task`) and the call returns a Paper `ScheduledTask`, which
-is nullable for the entity variants. Delays and periods are in ticks, and a delay of 0 means one tick, as Folia takes no 0.
-Blocks of a repeating task run one at a time, and `cancel()` inside one stops it. A coroutine can wait for the global
-region with `plugin.onGlobalThread { }`, which returns what the block returns.
-
-> [!NOTE]
-> Before 0.3.0, the helpers wrapped the Bukkit scheduler and returned a `BukkitTask`, which also gave a `taskId`. Callers
-> that kept the `BukkitTask` or read `taskId` need a change.
+Each lambda receives a `TaskContext` (`cancel()`, `isCancelled`, `task`) and returns Paper's `ScheduledTask` (nullable for entity tasks if the entity is already removed). Delays and periods are in ticks; a `0` delay runs after 1 tick because Folia forbids `0`. Repeating tasks never overlap, and coroutines can hop onto the global thread with `plugin.onGlobalThread { }`.
 
 ## `link`: signed plugin messages
 
-`com.xalitoria:link` (Java 11, nothing but the JDK and the Kotlin standard library) is what a plugin's halves use to talk
-to each other over a plugin channel: the Paper half on each server and the Velocity half on the proxy. A client can send on
-any plugin channel, so a message is only believed when it is signed with Velocity's forwarding secret (see
-`ForwardingSecret` in `util`). It is its own library because the proxy halves and the `common` modules take nothing else.
+`com.xalitoria.util:link` (Java 11, JDK and Kotlin standard library only) lets a plugin's Paper server half and Velocity proxy half talk safely over Minecraft plugin channels.
 
-A frame is the HMAC-SHA256 of the rest (32 bytes), a version byte, the time it was made (8 bytes, milliseconds since the epoch)
-and the body, which is up to the plugin. `SignedFrames.open` gives the body only for a frame that is signed with the same
-secret, is of this version, was made within a minute of now, so that a copy that was kept cannot be used later, and is no
-bigger than the `maxFrame` the plugin allows. The proxy never opens a frame: `isFrame` is all it asks before it relays one.
+Because any Minecraft client can send arbitrary bytes on a plugin channel, every frame is signed with Velocity's forwarding secret (`ForwardingSecret` in `common`). Keeping `link` separate lets `common` and proxy modules depend on it without pulling in Paper, Adventure, or database libraries.
+
+Each v1 frame contains: a 32-byte HMAC-SHA256 signature (tamper-proof hash), a 1-byte version (`1`), an 8-byte UTC epoch-millisecond timestamp, and the plugin's body bytes. `SignedFrames.open` rejects frames with a bad signature, wrong version, timestamp more than 60 seconds away from now (blocking stale replays), or size over `maxFrame`. Turn on `replayProtection = true` for v2 frames (adds an 8-byte random nonce and seen-MAC cache so a captured packet cannot be replayed even inside the 60-second window), and set `domain` or per-frame `context` to bind signatures to one plugin channel. A proxy relay only needs `isFrame` and never has to decrypt or decode the payload.
 
 ```kotlin
-private val frames = SignedFrames(maxFrame = 1024)
+private val frames = SignedFrames(maxFrame = 1024, domain = "xaliexample:main", replayProtection = true)
 
-fun seal(secret: String, message: Sync): ByteArray = frames.sealWith(secret) { writeUTF(message.origin); writeByte(RELOAD) }
+fun seal(secret: String, message: Sync): ByteArray =
+    frames.sealWith(secret) { writeByte(RELOAD); writeUTF(message.origin) }
 
-fun open(secret: String?, frame: ByteArray): Sync? = frames.openWith(secret, frame) { Sync.Reload(readUTF()) }
+fun open(secret: String?, frame: ByteArray): Sync? =
+    frames.openWith(secret, frame) { if (readUnsignedByte() == RELOAD) Sync.Reload(readUTF()) else null }
 ```
 
-The numbers in a body are part of the wire format: only ever add to the end. `SignedFramesTest` covers the signature, a changed
-byte anywhere, the minute either way, the size, and a body that ends too soon.
+Opcode numbers in a frame body are part of the wire protocol — append new opcodes at the end and never renumber old ones.
 
 ## `database`: opening a plugin's database
 
-`com.xalitoria:database` (Java 17) opens a plugin's database the same way for every plugin. It depends on `util` for the
-`database` section of the configuration (`DatabaseConfig`) and brings Exposed, HikariCP and the SQLite, MariaDB and MySQL
-drivers, so a plugin that lists it with `api(...)` has them downloaded when it loads.
+`com.xalitoria.util:database` (Java 17) gives every plugin one uniform way to connect to SQLite, MariaDB, or MySQL. It depends on `common` for `DatabaseConfig` and pulls in Exposed, HikariCP, and the three JDBC drivers so plugins using `api(libs.xali.util.database)` get them downloaded at startup.
 
 ```kotlin
 val source = Databases.openPool("XaliEco-DB", dataFolder, config.database, minimumRemotePool = 2)
 val database = Databases.connect(source, retry = Databases.Retry(attempts = 8, minDelayMillis = 5, maxDelayMillis = 60))
 Databases.migrate(database, AccountTable, BalanceTable) { statement -> debug("Schema statement: {0}", statement) }
 
-val balance = database.inTransaction { BalanceTable.selectAll().count() }
+val count = database.inTransaction { BalanceTable.selectAll().count() }
 ```
 
 | Function | What it does |
 |---|---|
-| `Databases.openPool` | A HikariCP pool for the `database` section. SQLite is one connection (it has a single writer) with foreign keys on for every connection, which SQLite does not do unless asked, so a cascade does nothing without it. MariaDB and MySQL get `pool-size` connections, at least `minimumRemotePool`. The pool connects when it is made, so a database that is down stops the plugin from enabling. |
-| `Databases.connect` | The Exposed connection on a pool, with a `Retry` for a transaction the database gives up on (the victim of a deadlock). |
-| `Databases.migrate` | Creates what is missing for the tables. Statements that change nothing run again on every start. |
-| `Database.inTransaction` | A suspending transaction on `Dispatchers.IO`; one started inside it joins it. |
+| `Databases.openPool` | Builds a HikariCP pool from `DatabaseConfig`. SQLite uses a single connection with `foreign_keys = ON` enabled automatically. MariaDB and MySQL open `pool-size` connections (at least `minimumRemotePool`). Fails fast on startup if the database is unreachable. |
+| `Databases.connect` | Wraps the pool in an Exposed `Database` with automatic retries for deadlock victims. |
+| `Databases.migrate` | Creates missing tables and columns safely on startup. |
+| `Database.inTransaction` | Runs a suspending transaction on `Dispatchers.IO`; nested calls join the active transaction. |
 
-The prefix of the table names has to be known before a table object is first used, since they read it once: check it with
-`DatabaseConfig.checkPrefix` and keep it where the tables can reach it. `DatabasesTest` covers the SQLite file, the foreign
-keys and their cascade, migrating again, the thread a transaction runs on, and the size and driver of a remote pool.
+Validate your table prefix with `DatabaseConfig.checkPrefix` before touching any Exposed table object, because tables read their prefix once on first access.
 
-## `redis`: a connection that is kept, and values where the newest save wins
+## `redis`: auto-reconnecting client and versioned hashes
 
-`com.xalitoria:redis` (Java 17) is what a plugin needs of Redis, the same for each of them. It takes nothing from `util`
-(the proxy halves take it without the rest) and brings Jedis, so a plugin that lists it with `api(...)` has it downloaded
-when it loads. Only chat uses it so far: the other plugins talk through the proxy with [`link`](#link-signed-plugin-messages),
-which needs a player online on the sending side, and Redis is for what has to reach a server with nobody on it.
+`com.xalitoria.util:redis` (Java 17) provides shared Redis/Valkey helpers with Jedis bundled via `api(...)`. It has no dependency on `util:common`, so lightweight proxy modules can depend on it alone. Unlike [`link`](#link-signed-plugin-messages) (which requires at least one online player on the sending server), Redis can reach empty servers too.
 
-| Class | What it is |
+| Class | What it does |
 |---|---|
-| `RedisConfig` | The `redis` section of a plugin's configuration: `enable`, `host`, `port`, `username`, `password`, `ssl` and the `prefix` that starts every key and channel. A plugin gives its own prefix (`RedisConfig(prefix = "xalichat")`); a setting that is only the plugin's goes beside the section, not in it. |
-| `RedisLink` | A connection that is kept: it listens on channels, offers `commands` while it is connected, and retries (1 second, doubling up to 30) until it is closed. It uses two Redis connections, as a subscribed one can do nothing else. `Listener.connected` runs once the subscription is made, which is when nothing published from then on can be missed, so that is where to read what Redis holds. An outage is one warning and the retries are `debug`; a refused login says so. |
-| `VersionedHash` | A hash of values in which the newest save of a key wins, and a channel told the key on every save. Redis says what time a save was: a sender gives only how long ago it saved and Redis counts back from its own clock, so a server with a wrong clock can neither win nor lose by it. The choice is made in a script inside Redis, so two saves at once can't both win. `assign` saves, `restore` offers what is already known (which refills a Redis that lost its data), `read` and `readAll` read. A removal is kept as a value with nothing in it (so a value can't be empty; `null` removes), so an old copy elsewhere can't bring the key back. |
+| `RedisConfig` | Serializable `redis:` config block (`enable`, `host`, `port`, `username`, `password`, `ssl`, `prefix`). Plugins set their own default prefix (such as `RedisConfig(prefix = "xalichat")`). |
+| `RedisLink` | Keeps a Redis connection alive automatically. Uses two connections (one for pub/sub live broadcasts, one for commands) and backs off from 1 s up to 30 s on disconnects. Calls `Listener.connected` right after subscribing so you can safely pull state without missing updates. |
+| `VersionedHash` | Stores key/value entries in a Redis hash where the newest save always wins, and notifies subscribers on a pub/sub channel. Uses a Lua script and Redis's own clock (callers send only the entry's age), so skewed server clocks cannot corrupt state. Deletions write an empty tombstone (an empty marker recording a deletion; real values must be non-empty and `null` deletes) so stale servers cannot resurrect deleted keys. |
 
 ```kotlin
 val shared = VersionedHash("${config.prefix}:things", "${config.prefix}:things:changed")
-val link = RedisLink(config, listOf(shared.channel), log, "xalithings-redis", "things are kept here until it is back", object : RedisLink.Listener {
-    override fun connected() = pull()
-    override fun message(channel: String, message: String) = pullOne(key = message)
-})
+val link = RedisLink(
+    config,
+    listOf(shared.channel),
+    log,
+    "xalithings-redis",
+    "things are kept here until Redis is back",
+    object : RedisLink.Listener {
+        override fun connected() = pull()
+        override fun message(channel: String, message: String) = pullOne(key = message)
+    },
+)
 link.start()
 
-val client = link.commands ?: return                 // null while it is not connected
+val client = link.commands ?: return // null while disconnected
 when (val result = shared.assign(client, "welcome", age = 0, value = text)) {
-    is Assigned.Taken -> keep(result.modified)       // Redis's time for this save
-    is Assigned.Newer -> use(result.held)            // somebody saved after this: take theirs
+    is Assigned.Taken -> keep(result.modified) // Redis timestamp for this save
+    is Assigned.Newer -> use(result.held)      // Another server saved more recently
 }
 ```
 
-`VersionedHashTest` covers the form of a hash field, a login that is never answered, and, against a real Redis, that the newest save wins, that a removal is
-kept, that `restore` refills a hash and that a link comes back after its subscription is killed. Those parts are skipped
-unless `XALI_REDIS_TEST` is set (see the root README).
+## Troubleshooting
+
+### Redis tests are skipped
+
+`VersionedHashTest` skips live Redis checks unless `XALI_REDIS_TEST=host:port` (and `XALI_REDIS_PASSWORD` if needed) is set in your environment. See the [root README](../README.md#tests) for a one-line Docker command.
+
+### Standalone builds cannot find an updated `util` library
+
+Inside the `xali` workspace, sibling plugins read your checked-out `util` code automatically. When building a plugin repo on its own, publish your local changes first with `./gradlew :util:publishToMavenLocal` (workspace) or `./gradlew publishToMavenLocal` (inside `util/`).
+
+### A server keeps loading an old `util` jar after a re-publish
+
+Paper and Velocity cache downloaded libraries under `libraries/com/xalitoria/util/<part>/<version>`. Always bump the version instead of overwriting a published release.
 
 ## Development
 
-Sources are under `util/{common,paper,velocity}/kotlin/com/xalitoria/util` and tests under `util/{common,paper,velocity}/test`,
-one directory per package listed in [Usage](#usage).
+Sources live under `util/{color,strings,common,paper,velocity,link,database,redis}/kotlin/com/xalitoria/util` and tests live under `util/<module>/test/`.
 
 ```console
-user $ ./gradlew :util:test
+user $ ./gradlew :util:test    # from the xali workspace root
+user $ ./gradlew test          # from a standalone xali-util checkout
 ```
 
-The tests cover what needs no server, such as the parsing, the filtering, the pager and what the player placeholders write
-(`PlayerPlaceholders`: directions, the clock, the ping color, dates and how names are found in a text), configuration error formatting and debug-gated logging (`ConfigErrorsTest`: kaml scalar/duplicate/missing/tab/enum errors, `loadValidated`, and `Logger.logConfigError`), the in-memory `OfflineCache` (`OfflineCacheTest`: the first request, an answer that never changes once handed out, reads that fail, `put` and `invalidate` against a read under way, and sweeping), where `ForwardingSecret` looks (`ForwardingSecretTest`), and the Velocity Brigadier/SLF4J/`Recipient` helpers (`VelocityHelpersTest`). `util:common` and `util:paper` target Java 11, and `util:velocity` targets Java 17 (all tests run on Java 25, which Adventure 5 and the Paper API need). Every plugin uses the public
-helpers, so keep names and signatures stable: the plugins see a change only after a release and a version bump.
+`color` (Java 8) and `strings` (Java 11) run tests on their target JVMs. `common`, `paper`, and `velocity` compile for Java 11/17 and run tests on Java 25 (needed by Adventure 5 and the Paper API).
+
+| Module | Test files | Covers |
+|---|---|---|
+| `color` | `Common`, `Component`, `Golden`, `Resolvers`, `Benchmark` | Legacy/hex/named/CMI conversions, MiniMessage negation tags, golden snapshot, and resolver delegation. |
+| `strings` | `StringsTest`, `LocalizedPlaceholdersTest`, `SafeFillerTest`, `PageMetaTest` | Compile-time constants, locale formatting, `SafeFiller` escaping, and 1-based pagination. |
+| `common` | `BlockPosTest`, `CommonHelpersTest`, `ConfigErrorsTest`, `ForwardingSecretTest`, `InjectionTest`, `OfflineCacheTest`, `Periods` | `BlockPos` math, YAML error formatting, forwarding secrets, MiniMessage injection defenses, `OfflineCache` concurrency, and `PeriodClock` windows. |
+| `paper` | `BlockPosPaperTest`, `PaperHelpersTest`, `PlayerPlaceholders` | Bukkit/Paper/JOML `BlockPos` conversions, Brigadier/permission helpers, and player placeholders. |
+| `velocity` | `VelocityHelpersTest` | Velocity Brigadier, SLF4J messaging, and `Recipient` helpers. |
+| `link` | `SignedFramesTest` | HMAC signatures, tampering, 60-second replay window, max frame size, and truncated frames. |
+| `database` | `DatabasesTest` | SQLite file creation, foreign-key cascades, migrations, coroutine thread dispatch, and remote pool sizing. |
+| `redis` | `VersionedHashTest` | Hash encoding, failed auth handling, and (with `XALI_REDIS_TEST`) live newest-write-wins, tombstones, `restore`, and reconnects. |
 
 **Adding a helper**
 
-1. Put it in the package that matches what it touches (`bukkit` for server types, `message` for text, `config` for files).
-2. A helper that touches players or the world goes through the schedulers of `bukkit`, never the Bukkit scheduler,
-   which Folia does not have.
-3. Add a test that needs no server, and a row to the table above when it is a new area.
-4. Release it, see [Releasing](../README.md#releasing), and raise the pin.
+1. Place it in the subproject matching its platform (`color`, `strings`, `common`, `paper`, `velocity`, `link`, `database`, or `redis`).
+2. Never call Bukkit's scheduler from `paper`; always use the Folia-safe schedulers in `com.xalitoria.util.paper`.
+3. Add a pure unit test that runs without a server and update the tables above.
+4. Release in bottom-up order (see [Publishing](#publishing)) and raise the matching pins in `xali-gradle/libs.versions.toml`.
 
 ## See also
 
-- [Public API Wiki](wiki/Public-API.md) — usage examples for messages, database, link, Redis, and schedulers
-- [color](color/README.md) — the color library `util` builds on, in this repository
-- [Gradle plugin](../xali-gradle/README.md) — how `api(...)` libraries are loaded
-- [Root README](../README.md#releasing) — publishing and pins
+- [Public API Wiki](wiki/Public-API.md) — full usage examples for messages, database, link, Redis, and schedulers (plus [Wiki Home](wiki/Home.md))
+- [`xali-color`](color/README.md) — Java 8 Minecraft color parser and stripper
+- [`xali-strings`](strings/README.md) — Java 11 compile-time constants and `SafeFiller`
+- [Gradle plugin](../xali-gradle/README.md) — how `api(...)` libraries load at startup
+- [Root README](../README.md#releasing) — workspace release steps and catalog pins
 
 ## External resources
 
-- [Paper scheduling](https://docs.papermc.io/paper/dev/scheduler/) — the schedulers the helpers wrap
-- [kaml](https://github.com/charleskorn/kaml) — the YAML library behind `YamlFile`
+- [Paper scheduling](https://docs.papermc.io/paper/dev/scheduler/) — the global, region, entity, and async schedulers wrapped by `paper`
+- [kaml](https://github.com/charleskorn/kaml) — the YAML serializer behind `YamlFile`
 
 ## License
 
-Copyright (C) 2026 Xalitoria. Licensed under the **GNU Lesser General Public License v3.0 or later** (`LGPL-3.0-or-later`), see [`LICENSE`](LICENSE).
+Copyright (C) 2026 Xalitoria. Licensed under the **Mozilla Public License Version 2.0** (`MPL-2.0`), see [`LICENSE`](LICENSE).
+
+> [!NOTE]
+> `color` (and transitively `strings`, `common`, `paper`, `velocity`, and `database`) depends on [Mixbox](https://github.com/scrtwpns/mixbox), which is licensed under **CC BY-NC 4.0** (non-commercial use only). See [`color/README.md`](color/README.md#license) for details.
