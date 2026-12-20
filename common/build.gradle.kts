@@ -2,8 +2,8 @@ import mc.xalitoria.gradle.sibling
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Platform-independent utilities shared by Paper, Velocity and `common` modules: YAML config files, database config,
-// Adventure message helpers (`Audience`, `Logger`, `Pager`, `LocalizedPlaceholders`, `SafeFiller`), serializable
-// message types (`State`, `Recipient`, `StringList`), durations, ticks, periods, offline caching and forwarding secret.
+// Adventure message helpers (`Audience`, `Logger`), serializable message types (`State`, `Recipient`, `StringList`),
+// durations, ticks, periods, offline caching and forwarding secret (re-exporting `strings` and `color`).
 
 plugins {
     kotlin("plugin.serialization")
@@ -11,14 +11,13 @@ plugins {
 }
 
 group = "com.xalitoria.util"
-version = "0.12.0"
+version = "0.13.0"
 
 dependencies {
-    api(sibling("color"))
+    api(sibling("strings"))
     api(libs.kotlinx.coroutines)
     api(libs.kotlinx.serialization.core)
     api(libs.kotlinx.serialization)
-    api(libs.kotlinx.datetime)
     api(libs.kaml)
     api(libs.bundles.adventure)
 

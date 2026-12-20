@@ -1,15 +1,16 @@
 package com.xalitoria.util.serial.message
 
-import com.xalitoria.util.message.formatArgs
 import com.xalitoria.util.message.send
+import com.xalitoria.util.strings.formatArgs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.kyori.adventure.audience.Audience
 
 /**
  * A two-sided message template: one wording for the actor ([toSender]) and one for the other player ([toTarget]).
- * Setting either side to `null` silences it. Platform modules (`util:paper`, `util:velocity`) add relational player
- * placeholder extensions (`toSender`, `toTarget`, `message`) in this same package.
+ * Setting either side to `null` silences it. Platform modules (`util/paper`, `util/velocity`) add relational player
+ * placeholder extensions (`toSender`, `toTarget`, `message`) in `com.xalitoria.util.paper.message` and
+ * `com.xalitoria.util.velocity.message`.
  */
 @Serializable
 open class Recipient(

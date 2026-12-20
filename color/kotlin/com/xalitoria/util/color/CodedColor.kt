@@ -22,11 +22,11 @@ enum class CodedColor(
     GREEN       ('a', 0x55FF55, 0x153F15FF, 92),
     AQUA        ('b', 0x55FFFF, 0x153F3FFF, 96),
     RED         ('c', 0xFF5555, 0x3F1515FF, 91),
-    LIGHT_PURPLE      ('d', 0xFF55FF, 0x1F351FFF, 95), PURPLE(LIGHT_PURPLE),
+    LIGHT_PURPLE('d', 0xFF55FF, 0x3F153FFF, 95), PURPLE(LIGHT_PURPLE),
     YELLOW      ('e', 0xFFFF55, 0x3F3F15FF, 93),
     WHITE       ('f', 0xFFFFFF, 0x3F3F3FFF, 97),
     RESET       ('r', 0xFFFFFF, 0x3F3F3FFF, 0) {
-        override val ansiFg = "\u001B[49m"
+        override val ansiFg = "\u001B[0m"
         override val ansiBg = ""
     };
 
@@ -56,10 +56,7 @@ enum class CodedColor(
         )
 
         /** Looks up a legacy color by its single-character [code] (case-insensitive). */
-        operator fun get(code: Char): CodedColor? {
-            val idx = code.code
-            return if (idx < byCode.size) byCode[idx] else null
-        }
+        operator fun get(code: Char): CodedColor? = byCode.getOrNull(code.code)
 
         /** Looks up a legacy color by code character, enum name, hex string, or named color [query]. */
         operator fun get(query: String): CodedColor? {

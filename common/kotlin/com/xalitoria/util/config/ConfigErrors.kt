@@ -24,6 +24,8 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.util.logging.Level
 import java.util.logging.Logger
+import kotlin.text.RegexOption.DOT_MATCHES_ALL
+import kotlin.text.RegexOption.IGNORE_CASE
 
 /**
  * Thrown when a configuration file fails to load, parse, or validate.
@@ -58,7 +60,7 @@ object ConfigErrors {
 
     private val ENUM_SERIALIZATION = Regex(
         """^.+\s+does not contain element with name '([^']+)'(?: at path .*)?$""",
-        RegexOption.DOT_MATCHES_ALL,
+        DOT_MATCHES_ALL,
     )
     private val SNAKE_LOCATION = Regex("""(?m)^\s*in '[^']+', line \d+, column \d+:?\s*$""")
     private val SNAKE_CARET_BLOCK = Regex("""(?m)^\s*\^\s*$""")
@@ -101,8 +103,7 @@ object ConfigErrors {
                 line = unwrapped.line.takeIf { it > 0 }
                 column = unwrapped.column.takeIf { it > 0 }
                 keyPath = humanPath(unwrapped.path)
-                val inner = unwrapped.cause as? YamlScalarFormatException
-                val cleaned = if (inner != null) cleanScalarFormat(inner) else cleanScalarReason(unwrapped.reason)
+                val cleaned = (unwrapped.cause as? YamlScalarFormatException)?.let(::cleanScalarFormat) ?: cleanScalarReason(unwrapped.reason)
                 val redundant = keyPath == unwrapped.propertyName || keyPath?.endsWith(".${unwrapped.propertyName}") == true
                 reason = if (redundant) cleaned else "invalid value for '${unwrapped.propertyName}': $cleaned"
             }
@@ -124,9 +125,7 @@ object ConfigErrors {
                 keyPath = humanPath(unwrapped.path)
                 reason = "expected a value here, not null or empty"
             }
-            is EmptyYamlDocumentException -> {
-                reason = "file is empty"
-            }
+            is EmptyYamlDocumentException -> reason = "file is empty"
             is MalformedYamlException -> {
                 line = unwrapped.line.takeIf { it > 0 }
                 column = unwrapped.column.takeIf { it > 0 }
@@ -151,23 +150,15 @@ object ConfigErrors {
                 reason = cleanReason(unwrapped.message)
             }
             is SerializationException -> {
-                reason = cleanSerialization(unwrapped)
+                val raw = unwrapped.message?.trim().orEmpty()
+                reason = if (raw.isEmpty()) "invalid configuration value"
+                else ENUM_SERIALIZATION.matchEntire(raw)?.let { "invalid value '${it.groupValues[1]}'" } ?: cleanReason(raw)
             }
-            is MalformedInputException -> {
-                reason = "file is not valid UTF-8 (save it as UTF-8)"
-            }
-            is AccessDeniedException -> {
-                reason = "permission denied reading file"
-            }
-            is NoSuchFileException -> {
-                reason = "file does not exist"
-            }
-            is IOException -> {
-                reason = "could not read file: ${unwrapped.message ?: unwrapped::class.java.simpleName}"
-            }
-            is IllegalArgumentException -> {
-                reason = unwrapped.message?.trim()?.takeIf { it.isNotEmpty() } ?: "invalid setting"
-            }
+            is MalformedInputException -> reason = "file is not valid UTF-8 (save it as UTF-8)"
+            is AccessDeniedException -> reason = "permission denied reading file"
+            is NoSuchFileException -> reason = "file does not exist"
+            is IOException -> reason = "could not read file: ${unwrapped.message ?: unwrapped::class.java.simpleName}"
+            is IllegalArgumentException -> reason = unwrapped.message?.trim()?.takeIf { it.isNotEmpty() } ?: "invalid setting"
             else -> {
                 val root = generateSequence(unwrapped) { it.cause }.last()
                 reason = root.message?.trim()?.takeIf { it.isNotEmpty() } ?: root::class.java.simpleName
@@ -191,8 +182,7 @@ object ConfigErrors {
         }
 
         val excerpt = if (source != null && line != null) snippet(source, line, column) else null
-        val details = if (excerpt != null) "$summary\n$excerpt" else summary
-        return Formatted(summary, details, line, column, keyPath)
+        return Formatted(summary, if (excerpt != null) "$summary\n$excerpt" else summary, line, column, keyPath)
     }
 
     /** Wraps [error] in a [ConfigLoadException] carrying formatted summary/details while preserving [error] as its cause. */
@@ -234,15 +224,14 @@ object ConfigErrors {
         if (line < 1 || source.isEmpty()) return null
         val lines = source.split('\n')
         if (line > lines.size) return null
-        val raw = lines[line - 1].removeSuffix("\r")
         val lineNo = line.toString()
-        val pad = " ".repeat(lineNo.length)
-        val shown = raw.replace('\t', ' ').let { if (it.length > maxWidth) it.substring(0, maxWidth - 3) + "..." else it }
+        val shown = lines[line - 1].removeSuffix("\r").replace('\t', ' ')
+            .let { if (it.length > maxWidth) it.substring(0, maxWidth - 3) + "..." else it }
         return buildString {
             append("  ").append(lineNo).append(" | ").append(shown)
             if (column != null && column >= 1) {
-                val caretOffset = (column - 1).coerceIn(0, shown.length)
-                append('\n').append("  ").append(pad).append(" | ").append(" ".repeat(caretOffset)).append('^')
+                append('\n').append("  ").append(" ".repeat(lineNo.length)).append(" | ")
+                    .append(" ".repeat((column - 1).coerceIn(0, shown.length))).append('^')
             }
         }
     }
@@ -266,11 +255,8 @@ object ConfigErrors {
             append(formatted.details)
             if (!hint.isNullOrBlank()) append('\n').append(hint)
         }
-        if (debug) {
-            logger.log(level, text, (error as? ConfigLoadException)?.cause ?: error)
-        } else {
-            logger.log(level, text)
-        }
+        if (debug) logger.log(level, text, (error as? ConfigLoadException)?.cause ?: error)
+        else logger.log(level, text)
         return formatted
     }
 
@@ -280,14 +266,13 @@ object ConfigErrors {
         return rendered.removePrefix("<root>.").removePrefix("<root>")
     }
 
-    private val SCALAR_VALUE = Regex("""^Value '([^']*)' is not a valid (integer|long|short|byte|double|float|boolean).*""", RegexOption.IGNORE_CASE)
+    private val SCALAR_VALUE = Regex("""^Value '([^']*)' is not a valid (integer|long|short|byte|double|float|boolean).*""", IGNORE_CASE)
 
     private fun cleanScalarFormat(e: YamlScalarFormatException): String = cleanScalarReason(e.message, e.originalValue)
 
     private fun cleanScalarReason(raw: String?, originalValue: String? = null): String {
         val msg = cleanReason(raw)
-        val match = SCALAR_VALUE.matchEntire(msg)
-        val value = originalValue ?: match?.groupValues?.get(1)
+        val value = originalValue ?: SCALAR_VALUE.matchEntire(msg)?.groupValues?.get(1)
         val lower = msg.lowercase()
         return when {
             value != null && ("not a valid integer" in lower || "not a valid long" in lower || "not a valid short" in lower || "not a valid byte" in lower) ->
@@ -308,7 +293,7 @@ object ConfigErrors {
             return "YAML does not allow tab characters for indentation; use spaces instead"
         }
         // Strip SnakeYAML's multi-line reader/snippet dump since ConfigErrors renders its own clean line + snippet.
-        val cleaned = text
+        val base = text
             .replace(SNAKE_LOCATION, "")
             .replace(SNAKE_CARET_BLOCK, "")
             .lineSequence()
@@ -318,24 +303,15 @@ object ConfigErrors {
             .joinToString("; ")
             .removePrefix("Malformed YAML.")
             .trim()
-        val base = cleaned.ifEmpty { "malformed YAML syntax" }
+            .ifEmpty { "malformed YAML syntax" }
         return if (hasTab) "$base (hint: tab character found on this line; YAML requires spaces)" else base
-    }
-
-    private fun cleanSerialization(e: SerializationException): String {
-        val raw = e.message?.trim().orEmpty()
-        if (raw.isEmpty()) return "invalid configuration value"
-        ENUM_SERIALIZATION.matchEntire(raw)?.let { match ->
-            return "invalid value '${match.groupValues[1]}'"
-        }
-        return cleanReason(raw)
     }
 
     private fun cleanReason(raw: String?): String {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return "invalid configuration value"
         // Strip kaml's leading `at <path> on line X, column Y:` prefix if already extracted into the header.
-        val stripped = text
+        return text
             .replace(Regex("""^at .+ on line \d+, column \d+:\s*"""), "")
             .replace(Regex("""\s+at path: .+$"""), "")
             .replace(Regex("""\s+on line \d+, column \d+\.?$"""), "")
@@ -343,7 +319,7 @@ object ConfigErrors {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .joinToString(" ")
-        return stripped.ifEmpty { text }
+            .ifEmpty { text }
     }
 }
 

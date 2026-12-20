@@ -36,14 +36,12 @@ object ForwardingSecret {
      * API does not expose it. Null when it cannot be read or is blank.
      */
     fun ofProxy(proxyFolder: Path, environment: (String) -> String? = System::getenv): String? {
-        environment("VELOCITY_FORWARDING_SECRET")?.takeIf { it.isNotBlank() }?.let { return it }
+        environment("VELOCITY_FORWARDING_SECRET")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
         return runCatching {
             val named = runCatching {
-                FILE.find(proxyFolder.resolve("velocity.toml").readText())?.let { match ->
-                    match.groupValues[1].ifEmpty { match.groupValues[2] }
-                }
+                FILE.find(proxyFolder.resolve("velocity.toml").readText())?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
             }.getOrNull()?.takeIf { it.isNotBlank() } ?: "forwarding.secret"
-            proxyFolder.resolve(named).readText().takeIf { it.isNotBlank() }
+            proxyFolder.resolve(named).readText().trim().takeIf { it.isNotEmpty() }
         }.getOrNull()
     }
 

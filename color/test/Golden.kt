@@ -1,4 +1,34 @@
-import com.xalitoria.util.color.*
+import com.xalitoria.util.color.Color
+import com.xalitoria.util.color.applyBukkitColors
+import com.xalitoria.util.color.applyCmiGradients
+import com.xalitoria.util.color.applyColorCodes
+import com.xalitoria.util.color.applyColors
+import com.xalitoria.util.color.applyColorsAndDecor
+import com.xalitoria.util.color.applyDecorCodes
+import com.xalitoria.util.color.applyHexCodes
+import com.xalitoria.util.color.applyNamedColors
+import com.xalitoria.util.color.codesToAnsi
+import com.xalitoria.util.color.componentBukkitCodes
+import com.xalitoria.util.color.componentCmiGradients
+import com.xalitoria.util.color.componentColorCodes
+import com.xalitoria.util.color.componentColors
+import com.xalitoria.util.color.componentDecorCodes
+import com.xalitoria.util.color.componentHexCodes
+import com.xalitoria.util.color.componentNamedColors
+import com.xalitoria.util.color.expandCmiGradientSeparators
+import com.xalitoria.util.color.gradient
+import com.xalitoria.util.color.minifyColors
+import com.xalitoria.util.color.stripBukkitCodes
+import com.xalitoria.util.color.stripBukkitHexCodes
+import com.xalitoria.util.color.stripCmiGradients
+import com.xalitoria.util.color.stripColorCodes
+import com.xalitoria.util.color.stripColors
+import com.xalitoria.util.color.stripDecorCodes
+import com.xalitoria.util.color.stripHexCodes
+import com.xalitoria.util.color.stripMojangCodes
+import com.xalitoria.util.color.stripNamedColors
+import com.xalitoria.util.color.stripStyling
+import com.xalitoria.util.color.unescapeGradients
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,37 +46,37 @@ class Golden {
     private val file = File("test/golden.txt")
 
     private val operations: Map<String, (String) -> String> = linkedMapOf(
-        "all.legacy" to { it.applyColors() },
+        "all.legacy"          to { it.applyColors() },
         "all.legacy.minified" to { it.applyColors(true) },
-        "all.component" to { it.componentColors() },
-        "all.strip" to { it.stripColors() },
-        "styling.strip" to { it.stripStyling() },
-        "color.legacy" to { it.applyColorCodes() },
-        "color.component" to { it.componentColorCodes() },
-        "color.strip" to { it.stripColorCodes() },
-        "decor.legacy" to { it.applyDecorCodes() },
-        "decor.component" to { it.componentDecorCodes() },
-        "decor.strip" to { it.stripDecorCodes() },
+        "all.component"       to { it.componentColors() },
+        "all.strip"           to { it.stripColors() },
+        "styling.strip"       to { it.stripStyling() },
+        "color.legacy"         to { it.applyColorCodes() },
+        "color.component"      to { it.componentColorCodes() },
+        "color.strip"          to { it.stripColorCodes() },
+        "decor.legacy"         to { it.applyDecorCodes() },
+        "decor.component"      to { it.componentDecorCodes() },
+        "decor.strip"          to { it.stripDecorCodes() },
         "colorAndDecor.legacy" to { it.applyColorsAndDecor() },
-        "hex.legacy" to { it.applyHexCodes() },
+        "hex.legacy"    to { it.applyHexCodes() },
         "hex.component" to { it.componentHexCodes() },
-        "hex.strip" to { it.stripHexCodes() },
-        "bukkit.legacy" to { it.applyBukkitColors() },
-        "bukkit.component" to { it.componentBukkitCodes() },
-        "bukkit.strip" to { it.stripBukkitHexCodes() },
+        "hex.strip"     to { it.stripHexCodes() },
+        "bukkit.legacy"          to { it.applyBukkitColors() },
+        "bukkit.component"       to { it.componentBukkitCodes() },
+        "bukkit.strip"           to { it.stripBukkitHexCodes() },
         "bukkit.withCodes.strip" to { it.stripBukkitCodes() },
-        "mojang.strip" to { it.stripMojangCodes() },
-        "named.legacy" to { it.applyNamedColors() },
+        "mojang.strip"           to { it.stripMojangCodes() },
+        "named.legacy"    to { it.applyNamedColors() },
         "named.component" to { it.componentNamedColors() },
-        "named.strip" to { it.stripNamedColors() },
-        "cmi.legacy" to { it.applyCmiGradients() },
-        "cmi.component" to { it.componentCmiGradients() },
-        "cmi.strip" to { it.stripCmiGradients() },
-        "cmi.separators" to { it.expandCmiGradientSeparators() },
-        "cmi.unescape" to { it.unescapeGradients() },
-        "gradient.red.blue" to { it.gradient(Color[ "ff0000" ]!!, Color[ "0000ff" ]!!) },
-        "minify" to { it.minifyColors() },
-        "ansi" to { it.codesToAnsi() },
+        "named.strip"     to { it.stripNamedColors() },
+        "cmi.legacy"        to { it.applyCmiGradients() },
+        "cmi.component"     to { it.componentCmiGradients() },
+        "cmi.strip"         to { it.stripCmiGradients() },
+        "cmi.separators"    to { it.expandCmiGradientSeparators() },
+        "cmi.unescape"      to { it.unescapeGradients() },
+        "gradient.red.blue" to { it.gradient(Color["ff0000"]!!, Color["0000ff"]!!) },
+        "minify"            to { it.minifyColors() },
+        "ansi"              to { it.codesToAnsi() },
     )
 
     private val corpus: List<String> = [
@@ -82,9 +112,6 @@ class Golden {
         "&6&lWelcome &7to &e&nthe server&r! &#00ff88Enjoy {#red>}your stay{#blue<} &x&f&f&0&0&0&0here\u00a7r.",
     ]
 
-    private fun run(operation: (String) -> String, input: String): String =
-        try { operation(input) } catch (e: Throwable) { "!" + e.javaClass.simpleName }
-
     /** Lone surrogates, which a conversion can leave when it splits an emoji, can't be written as UTF-8, so they are `\uXXXX`. */
     private fun escape(text: String) = buildString {
         for (c in text) when {
@@ -111,24 +138,14 @@ class Golden {
         }
     }
 
-    /** `> input` then one `operation = output` line each; read back as input to operation to output. */
-    private fun render(results: Map<String, Map<String, String>>): String = buildString {
-        for (result in results) {
-            append("> ").append(escape(result.key)).append('\n')
-            for (output in result.value) append(output.key).append(" = ").append(escape(output.value)).append('\n')
-        }
-    }
-
     private fun parse(text: String): Map<String, Map<String, String>> {
         val results = linkedMapOf<String, MutableMap<String, String>>()
         var current: MutableMap<String, String>? = null
-        for (line in text.lines()) {
-            when {
-                line.startsWith("> ") -> current = linkedMapOf<String, String>().also { results[unescape(line.drop(2))] = it }
-                line.isNotEmpty() -> {
-                    val at = line.indexOf(" = ")
-                    current!![line.substring(0, at)] = unescape(line.substring(at + 3))
-                }
+        for (line in text.lines()) when {
+            line.startsWith("> ") -> current = linkedMapOf<String, String>().also { results[unescape(line.drop(2))] = it }
+            line.isNotEmpty() -> {
+                val at = line.indexOf(" = ")
+                current!![line.substring(0, at)] = unescape(line.substring(at + 3))
             }
         }
         return results
@@ -137,22 +154,28 @@ class Golden {
     @Test
     fun `every conversion keeps its output`() {
         val actual = LinkedHashMap<String, Map<String, String>>()
-        for (input in corpus) actual[input] = operations.mapValues { run(it.value, input) }
+        for (input in corpus) actual[input] = operations.mapValues {
+            try { it.value(input) } catch (e: Throwable) { "!" + e.javaClass.simpleName }
+        }
 
         if (System.getenv("XALI_GOLDEN") == "update") {
-            file.writeText(render(actual))
+            file.writeText(buildString {
+                for ([input, outputs] in actual) {
+                    append("> ").append(escape(input)).append('\n')
+                    for ([op, output] in outputs) append(op).append(" = ").append(escape(output)).append('\n')
+                }
+            })
             return
         }
         if (!file.exists()) fail("test/golden.txt is missing; write it with XALI_GOLDEN=update")
         val expected = parse(file.readText())
 
         val differences = ArrayList<String>()
-        for (result in actual) {
-            val input = result.key
+        for ([input, outputs] in actual) {
             val pinned = expected[input]
             if (pinned == null) { differences += "no expected output for input ${escape(input)}"; continue }
-            for (output in result.value) {
-                if (pinned[output.key] != output.value) differences += "${escape(input)} | ${output.key}\n    expected ${pinned[output.key]?.let(::escape)}\n    actual   ${escape(output.value)}"
+            for ([op, output] in outputs) if (pinned[op] != output) {
+                differences += "${escape(input)} | $op\n    expected ${pinned[op]?.let(::escape)}\n    actual   ${escape(output)}"
             }
         }
         for (input in expected.keys - actual.keys) differences += "input no longer in the corpus: ${escape(input)}"

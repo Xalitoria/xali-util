@@ -46,13 +46,16 @@ val hexShadowRegex = Regex("$SHADOW_DELIM#((?:[0-9a-f]{3,4}){1,2})", IGNORE_CASE
 const val namedColorPattern = "[0-9a-z]{3,}+"
 
 /** Matches standalone CMI-style color tags (`{#name}` or `{#RRGGBB}`). */
-val namedColorRegex             = Regex("\\{#($namedColorPattern)}", IGNORE_CASE)
+val namedColorRegex = Regex("\\{#($namedColorPattern)}", IGNORE_CASE)
 
 /** Matches multi-stop gradient separator tags (`{#color<>}`). */
-val namedColorSeparatorRegex    = Regex("\\{#($namedColorPattern)<>}", IGNORE_CASE)
+val namedColorSeparatorRegex = Regex("\\{#($namedColorPattern)<>}", IGNORE_CASE)
 
 /** Matches CMI-style gradient spans (`{#start>}text{#end<}`). */
-val namedColorGradientRegex     = Regex("\\{#($namedColorPattern)>}(.*?)\\{#($namedColorPattern)<}", [IGNORE_CASE, DOT_MATCHES_ALL])
+val namedColorGradientRegex = Regex("\\{#($namedColorPattern)>}(.*?)\\{#($namedColorPattern)<}", [IGNORE_CASE, DOT_MATCHES_ALL])
+
+/** Matches any standalone CMI-style gradient marker (`{#color>}`, `{#color<}`, or `{#color<>}`). */
+val namedColorGradientMarkerRegex = Regex("\\{#($namedColorPattern)(?:<>|[<>])}", IGNORE_CASE)
 
 /** Matches escaped `<` characters inside gradient stop tags (`\<}` / `\<>}`). */
 val namedColorGradientEscapeRegex = Regex("\\\\<(?=>?})")
@@ -60,23 +63,23 @@ val namedColorGradientEscapeRegex = Regex("\\\\<(?=>?})")
 /** A MiniMessage tag such as `<bold>`, `</red>` or `<click:open_url:...>`; a gradient leaves these uncolored. */
 val miniTagRegex = Regex("<[/!]?[a-z#][^<>]*>", IGNORE_CASE)
 
-/** Matches Markdown-style `[label](target)` link pairs. */
-val messageLinkRegex = Regex("(\\[.+])(\\(.+\\))", IGNORE_CASE)
+/** Matches Markdown-style `[label](target)` link pairs without spanning across adjacent links. */
+val messageLinkRegex = Regex("(\\[[^\\]]+])(\\([^)]+\\))", IGNORE_CASE)
 
 /** Matches MiniMessage `<obf>` / `<obfuscated>` opening and closing tags. */
-val mmObfuscatedRegex    = Regex("<[\\\\/]?obf(?:uscated)?>")
+val mmObfuscatedRegex = Regex("<[\\\\/]?obf(?:uscated)?>")
 
 /** Matches MiniMessage `<b>` / `<bold>` opening and closing tags. */
-val mmBoldRegex          = Regex("<[\\\\/]?b(?:old)?>")
+val mmBoldRegex = Regex("<[\\\\/]?b(?:old)?>")
 
 /** Matches MiniMessage `<st>` / `<strikethrough>` opening and closing tags. */
 val mmStrikethroughRegex = Regex("<[\\\\/]?st(?:rikethrough)?>")
 
 /** Matches MiniMessage `<u>` / `<underlined>` opening and closing tags. */
-val mmUnderlineRegex     = Regex("<[\\\\/]?u(?:nderlined)?>")
+val mmUnderlineRegex = Regex("<[\\\\/]?u(?:nderlined)?>")
 
 /** Matches MiniMessage `<i>` / `<em>` / `<italic>` opening and closing tags. */
-val mmItalicRegex        = Regex("<[\\\\/]?(?:italic|i|em)>")
+val mmItalicRegex = Regex("<[\\\\/]?(?:italic|i|em)>")
 
 /** Matches MiniMessage `<reset>` opening and closing tags. */
-val mmResetRegex         = Regex("<[\\\\/]?reset>")
+val mmResetRegex = Regex("<[\\\\/]?reset>")

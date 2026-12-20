@@ -212,12 +212,6 @@ inline fun String.applyCmiGradients(): String = TemplateGradientResolver.legacy(
 fun String.applyColors(minify: Boolean = false): String =
     AllColorResolver.legacy(this).let { if (minify) it.minifyColors() else it }
 
-private inline fun String.colorMatches(): List<Triple<String, MatchResult, Int>> = (
-    hexColorRegex.findAll(this).map { Triple("hex", it, it.range.first) } +
-    codeDecorRegex.findAll(this).map { Triple("fmt", it, it.range.first) } +
-    messageLinkRegex.findAll(this).map { Triple("link", it, it.range.first) }
-).sortedBy { it.third }.toList()
-
 /**
  * As this does not replace [NamedColor] gradient codes, use String[applyCmiGradients] first
  * @return the following [String]:
@@ -272,19 +266,15 @@ fun String.minifyColors(): String {
         sift.clear()
 
         if (newColor.isEmpty()) {
-            for (index in newDecor.indices) {
-                if (newDecor[index] && !lastDecor[index]) {
-                    lastDecor[index] = true
-                    result.append(SECTION).append('k' + index)
-                }
+            for (index in newDecor.indices) if (newDecor[index] && !lastDecor[index]) {
+                lastDecor[index] = true
+                result.append(SECTION).append('k' + index)
             }
         } else {
             lastColor = newColor
             newDecor.copyInto(lastDecor)
             result.append(newColor)
-            for (index in lastDecor.indices) {
-                if (lastDecor[index]) result.append(SECTION).append('k' + index)
-            }
+            for (index in lastDecor.indices) if (lastDecor[index]) result.append(SECTION).append('k' + index)
         }
 
         result.append(text)
@@ -298,43 +288,53 @@ inline fun Array<String>.minifyColors(): Array<String> =
 
 
 /** Renders Minecraft color codes, hex colors, decorations, and links in this string as ANSI terminal escape sequences. */
-fun String.codesToAnsi(): String {
-    val text = applyColors()
-    val matches = text.colorMatches()
+fun String.codesToAnsi(): String = mojangToAnsi(applyColors(), includeLinks = true)
+
+private fun mojangToAnsi(raw: String, includeLinks: Boolean): String {
+    val text = MojangCodeResolver.stripUnknown(raw)
+    val matches = buildList {
+        mojangCodeRegex.findAll(text).forEach { add(Triple("code", it, it.range.first)) }
+        if (includeLinks) messageLinkRegex.findAll(text).forEach { add(Triple("link", it, it.range.first)) }
+    }.sortedWith(compareBy<Triple<String, MatchResult, Int>> { it.third }.thenByDescending { it.first == "link" })
     if (matches.isEmpty()) return text + RESET.ansiFg
 
-    val result = StringBuilder(length + 32)
+    val result = StringBuilder(text.length + 32)
     var cursor = 0
 
-    // TODO: find a way to do this without a string map.
     for ((kind = first, match = second) in matches) {
         val start = match.range.first
-        val endEx = match.range.last + 1
-
+        if (start < cursor) continue
         if (start > cursor) result.append(text, cursor, start)
 
         when (kind) {
-            "hex" -> Color[match.groupValues[1]]?.let {
-                result.append(RESET.ansiFg)
-                result.append(it.ansiFg)
-            } ?: result.append(match.value)
-
-            "fmt" -> when (match.value.last().lowercaseChar()) {
-                'k' -> { /* obfuscate: ignore */ }
-                'l' -> result.append("${ANSI_ESC}1m") // bold
-                'm' -> { /* strikethrough: no ANSI */ }
-                'n' -> result.append("${ANSI_ESC}4m") // underline
-                'o' -> result.append("${ANSI_ESC}3m") // italic
-                'r' -> result.append(RESET.ansiFg)    // reset
+            "code" -> {
+                val value = match.value
+                val tail = if (value.length == 2) value[1].lowercaseChar() else '\u0000'
+                when (tail) {
+                    'k' -> { /* obfuscate: ignore */ }
+                    'l' -> result.append("${ANSI_ESC}1m") // bold
+                    'm' -> { /* strikethrough: no ANSI */ }
+                    'n' -> result.append("${ANSI_ESC}4m") // underline
+                    'o' -> result.append("${ANSI_ESC}3m") // italic
+                    'r' -> result.append(RESET.ansiFg)    // reset
+                    else -> Color.mojang(value)?.let {
+                        result.append(RESET.ansiFg)
+                        result.append(it.ansiFg)
+                    } ?: result.append(value)
+                }
             }
 
             "link" -> {
-                result.append('[').append(match.groupValues[0].codesToAnsi()).append(RESET.ansiFg).append(']')
-                result.append('(').append(ANSI_LINK).append(match.groupValues[1]).append(RESET.ansiFg).append(')')
+                val rawLabel = match.groupValues[1]
+                val rawTarget = match.groupValues[2]
+                val label = rawLabel.substring(1, rawLabel.length - 1)
+                val target = rawTarget.substring(1, rawTarget.length - 1)
+                result.append('[').append(mojangToAnsi(label, includeLinks = false)).append(']')
+                result.append('(').append(ANSI_LINK).append(target).append(RESET.ansiFg).append(')')
             }
         }
 
-        cursor = endEx
+        cursor = match.range.last + 1
     }
     if (cursor < text.length) result.append(text, cursor, text.length)
     result.append(RESET.ansiFg)
@@ -352,7 +352,7 @@ fun String.gradient(start: Color, end: Color): String {
     if (length < 2) return start.hexMojang() + this + end.hexMojang()
 
     val strip = replace(miniTagRegex, "").replace("\\<", "<").stripDecorCodes().lastIndex
-    val factor = 1F / strip
+    val factor = if (strip <= 0) 0F else 1F / strip
 
     val result = StringBuilder(length * 14 + (length - strip + 1) * 2)
     var decor = ""

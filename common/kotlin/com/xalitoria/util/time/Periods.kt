@@ -3,6 +3,7 @@ package com.xalitoria.util.time
 import java.time.DateTimeException
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
@@ -78,10 +79,10 @@ class PeriodClock(val zone: ZoneId = ZoneId.systemDefault(), val firstDayOfWeek:
         if (period.rolling) return Window(now - period.millis, Long.MAX_VALUE)
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val [first, next] = when (period) {
-            Period.DAY -> today to today.plusDays(1)
-            Period.WEEK -> today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek)).let { it to it.plusWeeks(1) }
-            Period.MONTH -> today.withDayOfMonth(1).let { it to it.plusMonths(1) }
-            else -> today.withDayOfYear(1).let { it to it.plusYears(1) }
+            DAY   -> today to today.plusDays(1)
+            WEEK  -> today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek)).let { it to it.plusWeeks(1) }
+            MONTH -> today.withDayOfMonth(1).let { it to it.plusMonths(1) }
+            else  -> today.withDayOfYear(1).let { it to it.plusYears(1) }
         }
         return Window(first.atStartOfDay(zone).toInstant().toEpochMilli(), next.atStartOfDay(zone).toInstant().toEpochMilli())
     }
@@ -93,7 +94,7 @@ class PeriodClock(val zone: ZoneId = ZoneId.systemDefault(), val firstDayOfWeek:
     fun dayOf(at: Long): Long = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toEpochDay()
 
     /** The moment the calendar day [day] (as [dayOf] gives it) begins. */
-    fun startOf(day: Long): Long = java.time.LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
+    fun startOf(day: Long): Long = LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
 
     companion object {
         /**
@@ -120,5 +121,5 @@ class PeriodClock(val zone: ZoneId = ZoneId.systemDefault(), val firstDayOfWeek:
  */
 class Snapshot<T>(val window: Window, val entries: List<T>) {
     /** The entries if the window holds [now] (it has begun and is not over), else nothing. */
-    fun at(now: Long = System.currentTimeMillis()): List<T> = if (now in window) entries else listOf()
+    fun at(now: Long = System.currentTimeMillis()): List<T> = if (now in window) entries else []
 }

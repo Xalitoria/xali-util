@@ -2,7 +2,7 @@ package com.xalitoria.util.velocity
 
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
-import com.xalitoria.util.message.fail
+import com.xalitoria.util.velocity.message.fail
 import com.xalitoria.util.proxy.ForwardingSecret
 import com.xalitoria.util.serial.toUuidOrNull
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -16,11 +16,10 @@ import java.nio.file.Path
  * A scope for a Velocity plugin's coroutines. A child that fails does not cancel the others, and exceptions are logged
  * via [logger]. Cancel it on `ProxyShutdownEvent`.
  */
-fun velocityCoroutineScope(logger: Logger): CoroutineScope = CoroutineScope(
-    SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, throwable ->
+fun velocityCoroutineScope(logger: Logger): CoroutineScope =
+    CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, throwable ->
         logger.fail("Unhandled coroutine failure", throwable)
-    },
-)
+    })
 
 /** The online player matching this UUID or exact username, or `null`. */
 fun ProxyServer.findOnlinePlayer(input: String): Player? =
@@ -30,7 +29,5 @@ fun ProxyServer.findOnlinePlayer(input: String): Player? =
  * Reads Velocity's forwarding secret from the proxy root directory (parent of `plugins/`, derived from a plugin's
  * [dataDirectory]). Returns `null` when missing or blank.
  */
-fun forwardingSecret(dataDirectory: Path, environment: (String) -> String? = System::getenv): String? {
-    val root = dataDirectory.toAbsolutePath().normalize().parent?.parent ?: dataDirectory.toAbsolutePath().normalize()
-    return ForwardingSecret.ofProxy(root, environment)
-}
+fun forwardingSecret(dataDirectory: Path, environment: (String) -> String? = System::getenv): String? =
+    dataDirectory.toAbsolutePath().normalize().let { ForwardingSecret.ofProxy(it.parent?.parent ?: it, environment) }

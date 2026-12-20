@@ -1,5 +1,16 @@
-import com.xalitoria.util.color.*
-import com.xalitoria.util.color.resolver.*
+import com.xalitoria.util.color.Color
+import com.xalitoria.util.color.applyColors
+import com.xalitoria.util.color.applyHexCodes
+import com.xalitoria.util.color.componentColors
+import com.xalitoria.util.color.gradient
+import com.xalitoria.util.color.resolver.AllColorResolver
+import com.xalitoria.util.color.resolver.BukkitCodeResolver
+import com.xalitoria.util.color.resolver.BukkitDecorResolver
+import com.xalitoria.util.color.resolver.ColorResolver
+import com.xalitoria.util.color.resolver.HexColorResolver
+import com.xalitoria.util.color.resolver.MojangCodeResolver
+import com.xalitoria.util.color.resolver.TemplateGradientResolver
+import com.xalitoria.util.color.stripColors
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,8 +29,8 @@ class Resolvers {
 
     @Test
     fun `a resolver takes strings, lists and arrays`() {
-        val list = listOf("&ca", "&lb")
-        assertEquals(listOf("§ca", "§lb"), BukkitDecorResolver.legacy(BukkitCodeResolver.legacy(list)))
+        val list = ["&ca", "&lb"]
+        assertEquals(["§ca", "§lb"], BukkitDecorResolver.legacy(BukkitCodeResolver.legacy(list)))
         assertContentEquals(arrayOf("a", "b"), AllColorResolver.strip(arrayOf("&ca", "&lb")))
         assertEquals(list.map(AllColorResolver::component), AllColorResolver.component(list))
     }
@@ -31,6 +42,11 @@ class Resolvers {
         assertEquals("&ca&l", MojangCodeResolver.component("§ca§l"))
         assertEquals("a", MojangCodeResolver.strip("§ca"))
         assertEquals("§ca", MojangCodeResolver.legacy("§ca"))
+        // Unknown §<char> markers (e.g. AdvancedEnchantments' §z) and trailing § are consumed cleanly.
+        assertEquals("&c* &7Heals", MojangCodeResolver.component("§z§c* §7Heals§"))
+        assertEquals("* Heals", MojangCodeResolver.strip("§z§c* §7Heals§"))
+        assertEquals("z", AllColorResolver.component("§zz"))
+        assertEquals("z", AllColorResolver.strip("§zz"))
     }
 
     @Test
@@ -39,5 +55,14 @@ class Resolvers {
         assertEquals(text, bare.legacy(text))
         assertEquals(text, bare.component(text))
         assertEquals(text, bare.strip(text))
+    }
+
+    @Test
+    fun `single-character decorated gradient has no NaN and unpaired markers strip cleanly`() {
+        val grad = "&lA".gradient(Color["ff0000"]!!, Color["0000ff"]!!)
+        assertEquals(-1, grad.indexOf("NaN"), grad)
+        assertEquals("hi", TemplateGradientResolver.strip("{#red<}hi"))
+        assertEquals("hi", TemplateGradientResolver.strip("{#blue>}hi"))
+        assertEquals("hi", TemplateGradientResolver.strip("{#gold<>}hi"))
     }
 }

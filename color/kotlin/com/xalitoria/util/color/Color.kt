@@ -36,7 +36,11 @@ class Color(red: Int, green: Int, blue: Int, strict: Boolean = false): AnsiColor
         return String(chars)
     }
 
-    val ampString: String get() = "&" + toString()
+    override fun equals(other: Any?): Boolean = this === other || (other is Color && hexFg == other.hexFg)
+
+    override fun hashCode(): Int = hexFg
+
+    val ampString: String get() = "&#" + toString()
     val javaColor: JColor get() = JColor(red, green, blue)
 
     override val ansiFg: String get() = "${ANSI_ESC}38;2;$red;$green;$blue" + "m"
@@ -49,21 +53,21 @@ class Color(red: Int, green: Int, blue: Int, strict: Boolean = false): AnsiColor
         (color.blue - blue).let { it * it }
 
     /** Linearly interpolates in RGB space toward [mixTo] by [factor] clamped to `[0, 1]`. */
-    fun interpolate(mixTo: Color, factor: Float): Color = factor.coerceIn(0F, 1F).let {
+    fun interpolate(mixTo: Color, factor: Float): Color = (if (factor.isNaN()) 0F else factor.coerceIn(0F, 1F)).let {
         Color(
-            (red   * (1 - it) + mixTo.red   * it).roundToInt(),
+            (red * (1 - it) + mixTo.red * it).roundToInt(),
             (green * (1 - it) + mixTo.green * it).roundToInt(),
-            (blue  * (1 - it) + mixTo.blue  * it).roundToInt()
+            (blue * (1 - it) + mixTo.blue * it).roundToInt()
         )
     }
 
     /** Perceptually blends toward [mixTo] using Mixbox pigment mixing by [factor] clamped to `[0, 1]`. */
     fun mixbox(mixTo: Color, factor: Float): Color =
-        Mixbox.lerp(hexFg, mixTo.hexFg, factor.coerceIn(0F, 1F)).let(::Color)
+        Mixbox.lerp(hexFg, mixTo.hexFg, if (factor.isNaN()) 0F else factor.coerceIn(0F, 1F)).let(::Color)
 
-    /** Produces `[steps] + 1` linearly interpolated colors from this color to [color]. */
+    /** Produces `[steps] + 1` linearly interpolated colors from this color to [color] (or `[this]` if [steps] `<= 0`). */
     fun interpolateToList(color: Color, steps: Int): List<Color> =
-        (0..steps).map { interpolate(color, it.toFloat() / steps) }
+        if (steps <= 0) [this] else (0..steps).map { interpolate(color, it.toFloat() / steps) }
 
     /** Formats this color as a Mojang section-sign hex sequence (`§x§r§r§g§g§b§b`). */
     fun hexMojang(): String = formatPrefixedHex(SECTION)

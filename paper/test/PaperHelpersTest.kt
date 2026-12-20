@@ -1,21 +1,42 @@
-import com.xalitoria.util.bukkit.CommandResult
-import com.xalitoria.util.bukkit.isVanished
-import com.xalitoria.util.bukkit.isVisibleTo
-import com.xalitoria.util.bukkit.placeholder.placeholderable
+import com.mojang.brigadier.Command
+import com.xalitoria.util.paper.CommandResult
+import com.xalitoria.util.paper.isVanished
+import com.xalitoria.util.paper.isVisibleTo
+import com.xalitoria.util.paper.placeholder.placeholderable
+import com.xalitoria.util.paper.serial.LocationData
+import com.xalitoria.util.paper.serial.LocationData.Companion.formatCoord
+import com.xalitoria.util.paper.withAndWithoutX
 import org.bukkit.entity.Player
 import org.bukkit.metadata.MetadataValue
 import java.lang.reflect.Proxy
+import java.util.Locale
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CommandResults {
     @Test
     fun `a pass is Brigadier's success and a fail is none`() {
-        assertEquals(com.mojang.brigadier.Command.SINGLE_SUCCESS, CommandResult.PASS())
+        assertEquals(Command.SINGLE_SUCCESS, CommandResult.PASS())
         assertEquals(0, CommandResult.FAIL())
+        assertEquals(["msg", "xmsg", "m", "xp"], withAndWithoutX(["xmsg", "m", "xp"]))
+    }
+
+    @Test
+    fun `LocationData validates coordinates, formats with ROOT locale and prints without Bukkit`() {
+        assertFailsWith<IllegalArgumentException> { LocationData(doubleArrayOf(1.0, 2.0)) }
+        val loc = LocationData(doubleArrayOf(1.5, 2.0, 3.25, 0.0, 0.0, 1.0))
+        assertTrue("LocationData(" in loc.toString())
+        val prev = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            assertEquals("1.5", 1.5.formatCoord())
+        } finally {
+            Locale.setDefault(prev)
+        }
     }
 }
 
@@ -29,6 +50,7 @@ class TimePlaceholders {
     }
 }
 
+@Suppress("DEPRECATION") // Tests legacy Bukkit MetadataValue vanish flag compatibility.
 class VanishMetadata {
     private fun fakePlayer(
         vararg flags: Boolean,
@@ -64,16 +86,14 @@ class VanishMetadata {
         val normalTarget = fakePlayer()
         val vanishedTarget = fakePlayer(true)
         val regularViewer = fakePlayer()
-        val hiddenBukkitViewer = fakePlayer(bukkitCanSee = false)
-        val staffViewer = fakePlayer(permissions = setOf("pv.see.level10"))
 
         assertTrue(normalTarget.isVisibleTo(null))
         assertTrue(vanishedTarget.isVisibleTo(null))
         assertTrue(vanishedTarget.isVisibleTo(vanishedTarget))
         assertTrue(normalTarget.isVisibleTo(regularViewer))
-        assertFalse(normalTarget.isVisibleTo(hiddenBukkitViewer))
+        assertFalse(normalTarget.isVisibleTo(fakePlayer(bukkitCanSee = false)))
         assertFalse(vanishedTarget.isVisibleTo(regularViewer))
         assertFalse(vanishedTarget.isVisibleTo(fakePlayer(bukkitCanSee = false, permissions = setOf("pv.see"))))
-        assertTrue(vanishedTarget.isVisibleTo(staffViewer))
+        assertTrue(vanishedTarget.isVisibleTo(fakePlayer(permissions = setOf("pv.see.level10"))))
     }
 }

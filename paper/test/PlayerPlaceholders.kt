@@ -1,4 +1,5 @@
-import com.xalitoria.util.bukkit.placeholder.PlayerValues
+import com.xalitoria.util.paper.placeholder.PlayerValues
+import com.xalitoria.util.paper.placeholder.sanitizeDisplayName
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.test.Test
@@ -8,13 +9,40 @@ import kotlin.test.assertEquals
 class PlayerPlaceholders {
     @Test
     fun `a yaw is the way the player faces, from south at 0 round to the west at 90`() {
-        val expected = mapOf(0f to "S", 45f to "SW", 90f to "W", 135f to "NW", 180f to "N", -180f to "N", -135f to "NE", -90f to "E", -45f to "SE", 360f to "S", 22f to "S", 23f to "SW")
+        val expected = mapOf(
+            0f   to "S",
+            45f  to "SW",
+            90f  to "W",
+            135f to "NW",
+            180f to "N",
+            -180f to "N",
+            -135f to "NE",
+            -90f  to "E",
+            -45f  to "SE",
+            360f to "S",
+            22f  to "S",
+            23f  to "SW",
+        )
         for ([yaw, facing] in expected) assertEquals(facing, PlayerValues.direction(yaw), "yaw $yaw")
     }
 
     @Test
     fun `the axis a yaw faces along is read from the four quarters`() {
-        val expected = mapOf(0f to "+Z", 44f to "+Z", 45f to "-X", 90f to "-X", 135f to "-Z", 180f to "-Z", 225f to "+X", 270f to "+X", 314f to "+X", 315f to "+Z", -90f to "+X", -180f to "-Z", 440f to "-X")
+        val expected = mapOf(
+            0f   to "+Z",
+            44f  to "+Z",
+            45f  to "-X",
+            90f  to "-X",
+            135f to "-Z",
+            180f to "-Z",
+            225f to "+X",
+            270f to "+X",
+            314f to "+X",
+            315f to "+Z",
+            -90f  to "+X",
+            -180f to "-Z",
+            440f  to "-X",
+        )
         for ([yaw, axis] in expected) assertEquals(axis, PlayerValues.directionXz(yaw), "yaw $yaw")
     }
 
@@ -57,7 +85,11 @@ class PlayerPlaceholders {
         assertEquals("", PlayerValues.date(0))
     }
 
-    private val values = mapOf("name" to "Steve", "health" to "20.0", "price" to "\$5 \\1")
+    private val values = mapOf(
+        "name"   to "Steve",
+        "health" to "20.0",
+        "price"  to "\$5 \\1",
+    )
 
     private fun fill(text: String, prefix: String = "player_", asked: MutableList<String> = ArrayList()) =
         PlayerValues.fill(text, prefix) { key, _ -> asked.add(key); values[key] }
@@ -85,6 +117,28 @@ class PlayerPlaceholders {
 
     @Test
     fun `a value that cannot be worked out leaves the name as it was written`() {
-        assertEquals("{player_x} Steve", PlayerValues.fill("{player_x} {player_name}", "player_") { key, _ -> if (key == "x") error("not on this thread") else "Steve" })
+        assertEquals(
+            "{player_x} Steve",
+            PlayerValues.fill("{player_x} {player_name}", "player_") { key, _ -> if (key == "x") error("not on this thread") else "Steve" },
+        )
+    }
+
+    @Test
+    fun `fillPair expands sender and target in one pass so item names cannot trigger target keys`() {
+        val out = PlayerValues.fillPair("{sender_item_in_hand_name} -> {target_name}", "sender_", "target_") { prefix, key, _ ->
+            when {
+                prefix == "sender_" && key == "item_in_hand_name" -> "{target_ip}"
+                prefix == "target_" && key == "ip" -> "127.0.0.1"
+                prefix == "target_" && key == "name" -> "Alex"
+                else -> null
+            }
+        }
+        assertEquals("{target_ip} -> Alex", out)
+    }
+
+    @Test
+    fun `sanitizeDisplayName strips literal ampersand and CMI codes while keeping section colors and escaping tags`() {
+        assertEquals("§cSword", "§cSword".sanitizeDisplayName())
+        assertEquals("§oObfuscated\\<click:run_command:/op>", "§o&&kk{#red>}Obfuscated<click:run_command:/op>".sanitizeDisplayName())
     }
 }

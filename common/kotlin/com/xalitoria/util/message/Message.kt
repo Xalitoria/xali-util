@@ -1,10 +1,10 @@
 package com.xalitoria.util.message
 
 import com.xalitoria.util.color.CodedColor
-import com.xalitoria.util.color.applyCmiGradients
-import com.xalitoria.util.color.applyNamedColors
 import com.xalitoria.util.color.componentColors
 import com.xalitoria.util.color.unescapeGradients
+import com.xalitoria.util.strings.LocalizedPlaceholders
+import com.xalitoria.util.strings.formatArgs
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -21,44 +21,31 @@ val MINI = MiniMessage.miniMessage()
 val PLAIN = PlainTextComponentSerializer.plainText()
 
 /** Default color prefix prepended by [pass]. */
-var PASS_COLOR = CodedColor.GREEN.toString()
+val PASS_COLOR = CodedColor.GREEN.toString()
 /** Default color prefix prepended by [info]. */
-var INFO_COLOR = CodedColor.BLUE.toString()
+val INFO_COLOR = CodedColor.BLUE.toString()
 /** Default color prefix prepended by [warn]. */
-var WARN_COLOR = CodedColor.YELLOW.toString()
+val WARN_COLOR = CodedColor.YELLOW.toString()
 /** Default color prefix prepended by [fail]. */
-var FAIL_COLOR = CodedColor.RED.toString()
-
-/** Replaces positional `{0}`, `{1}`, ... tokens with [args]; intended for debug logs, not player-supplied text. */
-fun String.formatArgs(vararg args: Any?): String {
-    if (args.isEmpty() || '{' !in this) return this
-    var result = this
-    args.forEachIndexed { index, arg ->
-        result = result.replace("{$index}", arg.toString())
-    }
-    return result
-}
+val FAIL_COLOR = CodedColor.RED.toString()
 
 /** Parses legacy color codes, hex/named colors, CMI gradients, and MiniMessage tags into an Adventure [Component]. */
 fun String.toComponent(): Component =
+    // Not minified: that takes redundant codes out, and what was on both sides of one would join into a tag that was never checked.
     unescapeGradients()
-    .applyCmiGradients()
-    .applyNamedColors()
-    .componentColors()
-    .let(MINI::deserialize)
+        .componentColors()
+        .let(MINI::deserialize)
 
 private fun Audience.sendFormatted(message: String?, vararg replace: Any?) {
     message
         ?.formatArgs(*replace)
-        // Not minified: that takes redundant codes out, and what was on both sides of one would join into a tag that was never checked.
-        ?.applyCmiGradients()
-        ?.applyNamedColors()
-        ?.componentColors()
-        ?.let(MINI::deserialize)
+        ?.toComponent()
         ?.let(::sendMessage)
 }
 /** Formats and sends [message] to this [Audience]. */
 fun Audience.send(message: String, vararg replace: Any?) { sendFormatted(message, *replace) }
+/** [message] with [placeholders] filled in, sent as [send] does. */
+fun Audience.send(message: String, placeholders: LocalizedPlaceholders) { send(placeholders.fill(message)) }
 /** Formats and sends [message] prefixed with [PASS_COLOR]. */
 fun Audience.pass(message: String, vararg replace: Any?) { send(PASS_COLOR + message, *replace) }
 /** Formats and sends [message] prefixed with [INFO_COLOR]. */
@@ -92,8 +79,7 @@ fun Logger.fail(message: String, vararg replace: Any?) { (FAIL_COLOR + message).
 /** Strips formatting and logs [message] with [throwable] at `SEVERE` level. */
 fun Logger.fail(message: String, throwable: Throwable, vararg replace: Any?) {
     // Passed to Logger.log so the stack trace never runs through formatArgs or MiniMessage (`<init>` is not a tag).
-    val rendered = (FAIL_COLOR + message).formatArgs(*replace).toComponent().let(PLAIN::serialize)
-    log(Level.SEVERE, rendered, throwable)
+    log(Level.SEVERE, (FAIL_COLOR + message).formatArgs(*replace).toComponent().let(PLAIN::serialize), throwable)
 }
 
 /** Logs [message] at `INFO` level if non-null. */

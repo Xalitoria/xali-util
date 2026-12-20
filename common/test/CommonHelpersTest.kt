@@ -4,13 +4,13 @@ import com.xalitoria.util.kotlin.parseDuration
 import com.xalitoria.util.kotlin.stringFilter
 import com.xalitoria.util.kotlin.toggle
 import com.xalitoria.util.message.PLAIN
-import com.xalitoria.util.message.Pager
-import com.xalitoria.util.message.Placeholderable
+import com.xalitoria.util.strings.Pager
+import com.xalitoria.util.strings.Placeholderable
 import com.xalitoria.util.message.fail
-import com.xalitoria.util.message.formatArgs
+import com.xalitoria.util.strings.formatArgs
 import com.xalitoria.util.message.pass
 import com.xalitoria.util.message.send
-import com.xalitoria.util.message.verbatim
+import com.xalitoria.util.strings.verbatim
 import com.xalitoria.util.serial.message.Recipient
 import com.xalitoria.util.serial.message.State
 import com.xalitoria.util.serial.message.StringList
@@ -75,9 +75,7 @@ class Text {
     fun `Audience messaging formats and delivers components without Bukkit`() {
         val received = mutableListOf<Component>()
         val audience = object : Audience {
-            override fun sendMessage(message: Component) {
-                received += message
-            }
+            override fun sendMessage(message: Component) { received += message }
         }
         audience.pass("Hello {0}", "Steve")
         audience.fail("Denied {0}", "Alex")

@@ -7,12 +7,11 @@ plugins {
     `maven-publish`
 }
 
-group = "com.xalitoria"
-version = "0.3.3"
+group = "com.xalitoria.util"
+version = "0.4.0"
 
 dependencies {
     api(libs.mixbox)
-    api(libs.bundles.adventure)
     testImplementation(kotlin("test"))
 }
 
@@ -32,5 +31,4 @@ kotlin {
 
 tasks.test {
     useJUnitPlatform()
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }

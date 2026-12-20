@@ -8,8 +8,8 @@ plugins {
     `maven-publish`
 }
 
-group = "com.xalitoria"
-version = "0.2.5"
+group = "com.xalitoria.util"
+version = "0.2.6"
 
 dependencies {
     api(sibling("common"))

@@ -1,7 +1,7 @@
 package com.xalitoria.util.serial.message
 
-import com.xalitoria.util.message.Pager
-import com.xalitoria.util.message.Placeholderable
+import com.xalitoria.util.strings.Pager
+import com.xalitoria.util.strings.Placeholderable
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,21 +16,19 @@ data class StringList(
     /** Renders the current page of [paginate], filling `{<prefix>index}`, `{<prefix>line}`, pager, and element placeholders. */
     fun <T> setPlaceholders(paginate: Pager<T>, prefix: String = ""): String = buildString {
         header?.let { append(paginate.setPlaceholders(it, prefix)).appendLine() }
-        val page = paginate.currentPage
         val baseElement = paginate.setPlaceholders(element, prefix)
         val indexToken = "{${prefix}index}"
         val lineToken = "{${prefix}line}"
         val hasIndex = indexToken in baseElement
         val hasLine = lineToken in baseElement
-        paginate.getPageIndexed(page).forEach { (i = first, v = second) ->
+        for ([i, v] in paginate.getPageIndexed()) {
             var result = baseElement
             if (hasIndex || hasLine) {
                 val number = (i + 1).toString()
                 if (hasIndex) result = result.replace(indexToken, number)
                 if (hasLine) result = result.replace(lineToken, number)
             }
-            if (v is Placeholderable)
-                result = v.setPlaceholders(result, prefix)
+            if (v is Placeholderable) result = v.setPlaceholders(result, prefix)
             append(result).appendLine()
         }
         footer?.let { append(paginate.setPlaceholders(it, prefix)).appendLine() }

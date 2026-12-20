@@ -8,7 +8,7 @@ import com.xalitoria.util.color.Color.Companion.ANSI_ESC
  * Named colors from https://www.zrips.net/cmi/hex-colors
  */
 @Suppress("unused")
-enum class NamedColor(override val hexFg: Int): AnsiColor  {
+enum class NamedColor(override val hexFg: Int) : AnsiColor {
     ANSI_BLACK              (CodedColor.BLACK),
     ANSI_BLUE               (CodedColor.DARK_BLUE),     ANSI_DARK_BLUE(ANSI_BLUE),
     ANSI_GREEN              (CodedColor.DARK_GREEN),    ANSI_DARK_GREEN(ANSI_GREEN),
@@ -1616,17 +1616,15 @@ enum class NamedColor(override val hexFg: Int): AnsiColor  {
     override fun toString(): String = "{#${name.lowercase()}}"
 
     companion object {
-        private val byKey: Map<String, NamedColor> = HashMap<String, NamedColor>(NamedColor.entries.size * 2).apply {
-            for (entry in NamedColor.entries) {
-                putIfAbsent(entry.name.replace("_", "").lowercase(), entry)
-            }
+        private val byKey: Map<String, NamedColor> = HashMap<String, NamedColor>(entries.size * 2).apply {
+            for (entry in NamedColor.entries) putIfAbsent(entry.name.replace("_", "").lowercase(), entry)
         }
 
         /** Looks up a named color by [query], ignoring case and underscores. */
         operator fun get(query: String): NamedColor? {
             var needsNorm = false
             var nonAscii = false
-            for (i in 0 until query.length) {
+            for (i in query.indices) {
                 val c = query[i]
                 if (c.code >= 128) {
                     nonAscii = true
@@ -1638,7 +1636,7 @@ enum class NamedColor(override val hexFg: Int): AnsiColor  {
                 nonAscii -> query.replace("_", "").lowercase()
                 !needsNorm -> query
                 else -> buildString(query.length) {
-                    for (i in 0 until query.length) {
+                    for (i in query.indices) {
                         val c = query[i]
                         if (c == '_') continue
                         append(if (c in 'A'..'Z') (c.code + 32).toChar() else c)

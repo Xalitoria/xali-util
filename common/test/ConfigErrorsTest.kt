@@ -35,22 +35,13 @@ class ConfigErrorsTest {
     )
 
     @Serializable
-    private data class StrictSample(
-        val required: String,
-    )
+    private data class StrictSample(val required: String)
 
     private class CapturingHandler : Handler() {
         val records = ArrayList<LogRecord>()
         override fun publish(record: LogRecord) { records += record }
         override fun flush() = Unit
         override fun close() = Unit
-    }
-
-    private fun testLogger(): Pair<Logger, CapturingHandler> {
-        val logger = Logger.getAnonymousLogger().apply { useParentHandlers = false; level = Level.ALL }
-        val handler = CapturingHandler()
-        logger.addHandler(handler)
-        return logger to handler
     }
 
     @Test
@@ -60,9 +51,7 @@ class ConfigErrorsTest {
             val file = dir.resolve("config.yml")
             file.writeText("enabled: true\nport: not-a-number\n")
 
-            val err = assertFailsWith<ConfigLoadException> {
-                YamlFile(file, Sample.serializer(), ::Sample).load()
-            }
+            val err = assertFailsWith<ConfigLoadException> { YamlFile(file, Sample.serializer(), ::Sample).load() }
             assertEquals(2, err.line)
             assertEquals("port", err.keyPath)
             assertTrue("config.yml" in err.summary, err.summary)
@@ -83,9 +72,7 @@ class ConfigErrorsTest {
         try {
             val dupFile = dir.resolve("dup.yml")
             dupFile.writeText("port: 8000\nport: 9000\n")
-            val dup = assertFailsWith<ConfigLoadException> {
-                YamlFile(dupFile, Sample.serializer(), ::Sample).load()
-            }
+            val dup = assertFailsWith<ConfigLoadException> { YamlFile(dupFile, Sample.serializer(), ::Sample).load() }
             assertTrue("duplicate key 'port'" in dup.summary, dup.summary)
             assertTrue("line 1" in dup.summary, dup.summary)
             assertEquals(2, dup.line)
@@ -107,9 +94,7 @@ class ConfigErrorsTest {
         try {
             val file = dir.resolve("tabs.yml")
             file.writeText("enabled: true\n\tport: 8080\n")
-            val err = assertFailsWith<ConfigLoadException> {
-                YamlFile(file, Sample.serializer(), ::Sample).load()
-            }
+            val err = assertFailsWith<ConfigLoadException> { YamlFile(file, Sample.serializer(), ::Sample).load() }
             assertTrue("tab" in err.summary.lowercase() && "spaces" in err.summary.lowercase(), err.summary)
             assertTrue("2 |" in err.details, err.details)
         } finally {
@@ -140,14 +125,17 @@ class ConfigErrorsTest {
 
     @Test
     fun `logConfigError suppresses stacktrace unless debug is true`() {
-        val [logger, handler] = testLogger()
+        val handler = CapturingHandler()
+        val logger = Logger.getAnonymousLogger().apply {
+            useParentHandlers = false
+            level = Level.ALL
+            addHandler(handler)
+        }
         val dir = Files.createTempDirectory("xali-cfg-log")
         try {
             val file = dir.resolve("bad.yml")
             file.writeText("enabled: maybe\n")
-            val err = assertFailsWith<ConfigLoadException> {
-                YamlFile(file, Sample.serializer(), ::Sample).load()
-            }
+            val err = assertFailsWith<ConfigLoadException> { YamlFile(file, Sample.serializer(), ::Sample).load() }
 
             logger.logConfigError(err, debug = false, hint = "Fix bad.yml and reload.")
             assertEquals(1, handler.records.size)
@@ -173,9 +161,7 @@ class ConfigErrorsTest {
         try {
             val file = dir.resolve("config.yml")
             file.writeText("mode: turbo\n")
-            val err = assertFailsWith<ConfigLoadException> {
-                YamlFile(file, Sample.serializer(), ::Sample).load()
-            }
+            val err = assertFailsWith<ConfigLoadException> { YamlFile(file, Sample.serializer(), ::Sample).load() }
             assertTrue("turbo" in err.summary, err.summary)
             assertTrue("config.yml" in err.summary, err.summary)
         } finally {

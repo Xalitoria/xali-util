@@ -25,5 +25,9 @@ data class RedisConfig(
     val address: String get() = "$host:$port"
 
     /** "no password", "password" or "password for <user>": what the log says about the login without saying the password. */
-    val login: String get() = if (password.isEmpty()) "no password" else "password" + username.let { if (it.isEmpty()) "" else " for $it" }
+    val login: String get() = when {
+        password.isEmpty() -> "no password"
+        username.isEmpty() -> "password"
+        else -> "password for $username"
+    }
 }

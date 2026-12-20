@@ -1,21 +1,23 @@
+import com.mojang.brigadier.Command
 import com.velocitypowered.api.permission.PermissionSubject
 import com.velocitypowered.api.permission.Tristate
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ServerConnection
 import com.velocitypowered.api.proxy.server.ServerInfo
 import com.xalitoria.util.config.ConfigLoadException
-import com.xalitoria.util.config.logConfigError
+import com.xalitoria.util.velocity.config.logConfigError
 import com.xalitoria.util.message.PLAIN
-import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.pass
-import com.xalitoria.util.message.send
-import com.xalitoria.util.message.sendInfo
-import com.xalitoria.util.message.sendWarn
+import com.xalitoria.util.velocity.message.fail
+import com.xalitoria.util.velocity.message.pass
+import com.xalitoria.util.velocity.message.send
+import com.xalitoria.util.velocity.message.sendInfo
+import com.xalitoria.util.velocity.message.sendWarn
 import com.xalitoria.util.serial.message.Recipient
 import com.xalitoria.util.serial.message.State
-import com.xalitoria.util.serial.message.message
-import com.xalitoria.util.serial.message.toSender
-import com.xalitoria.util.serial.message.toTarget
+import com.xalitoria.util.velocity.message.message
+import com.xalitoria.util.velocity.message.toSender
+import com.xalitoria.util.velocity.message.toTarget
 import com.xalitoria.util.velocity.CommandResult
 import com.xalitoria.util.velocity.hasAnyPermission
 import com.xalitoria.util.velocity.hasOptionalPermission
@@ -56,7 +58,7 @@ class VelocityHelpersTest {
 
     @Test
     fun `Velocity CommandResult and permission helpers work without Bukkit`() {
-        assertEquals(com.mojang.brigadier.Command.SINGLE_SUCCESS, CommandResult.PASS())
+        assertEquals(Command.SINGLE_SUCCESS, CommandResult.PASS())
         assertEquals(0, CommandResult.FAIL())
 
         val subject = PermissionSubject { perm -> if (perm == "xalifriendsv.reload") Tristate.TRUE else Tristate.FALSE }
@@ -87,6 +89,13 @@ class VelocityHelpersTest {
 
         steve pass State("Done.", "Nope.").get(true)
         assertEquals("Done.", PLAIN.serialize(senderMsgs.last()))
+
+        val injectedSender = fakePlayer("{target_uuid}", "<red>lobby")
+        val singlePass = Recipient(toSender = "{sender_name} on {sender_server} -> {target_name}")
+        assertEquals(
+            "{target_uuid} on \\<red>lobby -> Alex",
+            singlePass.toSender(injectedSender, alex),
+        )
     }
 
     @Test
@@ -95,9 +104,7 @@ class VelocityHelpersTest {
         val logger = Proxy.newProxyInstance(Logger::class.java.classLoader, arrayOf(Logger::class.java)) { _, method, args ->
             when (method.name) {
                 "info", "warn", "error" -> {
-                    val msg = args?.getOrNull(0) as? String ?: ""
-                    val err = args?.getOrNull(1) as? Throwable
-                    entries.add(Triple(method.name, msg, err))
+                    entries.add(Triple(method.name, args?.getOrNull(0) as? String ?: "", args?.getOrNull(1) as? Throwable))
                     Unit
                 }
                 else -> null

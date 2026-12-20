@@ -56,6 +56,7 @@ class RedisLink(
 
     private val address = HostAndPort(config.host, config.port)
     private val started = AtomicBoolean(false)
+    private val closeLock = Any()
 
     @Volatile
     private var running = true
@@ -119,63 +120,78 @@ class RedisLink(
                 // Subscribing holds its connection, which waits on the channels for as long as it likes: Jedis lifts the
                 // timeout for that, so the one set here still ends a login that is never answered.
                 Jedis(address, subConfig).use { sub ->
-                    subscriber = sub
+                    synchronized(closeLock) {
+                        if (!running) return
+                        subscriber = sub
+                    }
                     val pubsub = object : JedisPubSub() {
                         override fun onSubscribe(channel: String, subscribedChannels: Int) {
                             // Closed while connecting: this one is not wanted any more.
                             if (!running) return unsubscribe()
                             if (subscribedChannels < uniqueChannels.size) return
                             val built = RedisClient.builder().hostAndPort(address).clientConfig(commandConfig).build()
-                            client = built
-                            if (!running) {
-                                runCatching { built.close() }
+                            val closeBuilt = synchronized(closeLock) {
+                                if (!running) {
+                                    true
+                                } else {
+                                    client = built
+                                    // After subscribing, so that nothing published in between is missed.
+                                    commands = built
+                                    false
+                                }
+                            }
+                            if (closeBuilt) {
+                                try { built.close() } catch (_: Throwable) {}
                                 return unsubscribe()
                             }
-                            // After subscribing, so that nothing published in between is missed.
-                            commands = built
                             wait = 1
                             down = false
                             attempt = 0
                             reached = true
                             attempted = true
                             log.info("Connected to Redis at ${config.address}, listening on ${uniqueChannels.joinToString()}")
-                            runCatching { listener.connected() }.onFailure { log.warn("Redis connected listener failed", it) }
+                            if (running) runCatching { listener.connected() }.onFailure { log.warn("Redis connected listener failed", it) }
                         }
 
                         override fun onMessage(channel: String, message: String) {
-                            if (running) {
-                                runCatching { listener.message(channel, message) }
-                                    .onFailure { log.warn("Redis message listener failed on $channel", it) }
-                            }
+                            if (running) runCatching { listener.message(channel, message) }
+                                .onFailure { log.warn("Redis message listener failed on $channel", it) }
                         }
                     }
-                    if (!running) return
-                    subscription = pubsub
+                    synchronized(closeLock) {
+                        if (!running) return
+                        subscription = pubsub
+                    }
                     sub.subscribe(pubsub, *channelArray)
                 }
             } catch (e: Exception) {
                 if (running) {
                     val why = generateSequence<Throwable>(e) { it.cause }.last().message ?: e.javaClass.simpleName
-                    val rejected = AUTH_ERROR.containsMatchIn(why)
-                    if (reached) log.warn("Lost the connection to Redis at ${config.address} ($why); $whenDown. Reconnecting, quietly after that until it is back")
-                    else if (down) log.debug("Redis at ${config.address} is still not reachable ($why); trying again in ${wait}s")
-                    else if (rejected) log.warn("Redis at ${config.address} turned down the login ($why); check redis.username and redis.password. $whenDown. Trying again in ${wait}s, and quietly after that")
-                    else log.warn("Redis at ${config.address} is not reachable ($why); $whenDown. Trying again in ${wait}s, and quietly after that until it is back")
+                    when {
+                        reached -> log.warn("Lost the connection to Redis at ${config.address} ($why); $whenDown. Reconnecting, quietly after that until it is back")
+                        down -> log.debug("Redis at ${config.address} is still not reachable ($why); trying again in ${wait}s")
+                        AUTH_ERROR.containsMatchIn(why) -> log.warn("Redis at ${config.address} turned down the login ($why); check redis.username and redis.password. $whenDown. Trying again in ${wait}s, and quietly after that")
+                        else -> log.warn("Redis at ${config.address} is not reachable ($why); $whenDown. Trying again in ${wait}s, and quietly after that until it is back")
+                    }
                     down = true
                     reached = false
                     attempted = true
                 }
             } finally {
-                commands = null
-                subscription = null
-                subscriber = null
-                client?.let { runCatching { it.close() } }
-                runCatching { listener.disconnected() }
+                synchronized(closeLock) {
+                    client.also {
+                        client = null
+                        commands = null
+                        subscription = null
+                        subscriber = null
+                    }
+                }?.let { try { it.close() } catch (_: Throwable) {} }
+                try { listener.disconnected() } catch (_: Throwable) {}
             }
             if (!running) return
             try {
                 Thread.sleep(wait * 1000)
-            } catch (e: InterruptedException) {
+            } catch (_: InterruptedException) {
                 return
             }
             wait = minOf(wait * 2, 30)
@@ -183,8 +199,18 @@ class RedisLink(
     }
 
     override fun close() {
-        running = false
-        runCatching { subscriber?.close() }
+        val sub: Jedis?
+        val pubsub: JedisPubSub?
+        synchronized(closeLock) {
+            running = false
+            sub = subscriber
+            pubsub = subscription
+            commands = null
+            subscriber = null
+            subscription = null
+        }
+        try { pubsub?.unsubscribe() } catch (_: Throwable) {}
+        try { sub?.close() } catch (_: Throwable) {}
         thread?.interrupt()
     }
 

@@ -61,7 +61,7 @@ class ForwardingSecretTest {
         folder.resolve("velocity.toml").writeText("bind = \"0.0.0.0:25577\"\nforwarding-secret-file = \"secrets/mine.txt\"\n")
         folder.resolve("secrets").createDirectories()
         folder.resolve("secrets/mine.txt").writeText("named-secret\n")
-        assertEquals("named-secret\n", ForwardingSecret.ofProxy(folder, none))
+        assertEquals("named-secret", ForwardingSecret.ofProxy(folder, none))
     }
 
     @Test

@@ -10,8 +10,8 @@ plugins {
     `maven-publish`
 }
 
-group = "com.xalitoria"
-version = "0.1.2"
+group = "com.xalitoria.util"
+version = "0.1.3"
 
 dependencies {
     api(libs.jedis)

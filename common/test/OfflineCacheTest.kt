@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.AfterTest
@@ -19,8 +21,8 @@ import kotlin.test.assertTrue
 class OfflineCacheTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val reads = AtomicInteger()
-    private val rows = java.util.concurrent.ConcurrentHashMap<UUID, Long>()
-    private val failures = java.util.concurrent.CopyOnWriteArrayList<UUID>()
+    private val rows = ConcurrentHashMap<UUID, Long>()
+    private val failures = CopyOnWriteArrayList<UUID>()
 
     @Volatile
     private var maxAge = 60_000L
@@ -169,8 +171,7 @@ class OfflineCacheTest {
         val bob = UUID.randomUUID()
         cache.put(alice, 1L)
         cache.put(bob, 2L)
-        val later = System.currentTimeMillis() + (OfflineCache.IDLE_MINUTES + 1) * 60_000
-        cache.sweep(keep = { it == alice }, now = later)
+        cache.sweep(keep = { it == alice }, now = System.currentTimeMillis() + (OfflineCache.IDLE_MINUTES + 1) * 60_000)
         assertEquals(1L, cache.peek(alice)?.value)
         assertNull(cache.peek(bob))
     }

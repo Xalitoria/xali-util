@@ -1,6 +1,15 @@
 // am aware of how excessive this is, and half of these tests are an insult to my skills
 
-import com.xalitoria.util.color.*
+import com.xalitoria.util.color.CodedColor
+import com.xalitoria.util.color.NamedColor
+import com.xalitoria.util.color.applyCmiGradients
+import com.xalitoria.util.color.applyColorCodes
+import com.xalitoria.util.color.applyColors
+import com.xalitoria.util.color.applyColorsAndDecor
+import com.xalitoria.util.color.applyNamedColors
+import com.xalitoria.util.color.componentColors
+import com.xalitoria.util.color.gradient
+import com.xalitoria.util.color.minifyColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.text.iterator
@@ -24,10 +33,8 @@ fun minifyTest(expect: String, input: String) {
 }
 
 class ColorCodes {
-    @Test fun sanity() {
-        for (c in "0123456789abcdefklmnor") {
-            fullBasicTest("§$c", "&$c")
-        }
+    @Test fun `basic color codes`() {
+        for (c in "0123456789abcdefklmnor") fullBasicTest("§$c", "&$c")
         fullBasicTest("§0&z", "&0&z")
     }
 
@@ -53,15 +60,13 @@ class ColorCodes {
 }
 
 class SpecialCodes {
-    @Test fun sanity() {
-        mapOf(
+    @Test fun `hex to legacy color codes`() {
+        for ((key, value) in mapOf(
             "&x&0&0&0" to '0', "&x&0&0&a" to '1', "&x&0&a&0" to '2', "&x&0&a&a" to '3',
             "&x&a&0&0" to '4', "&x&a&0&a" to '5', "&x&f&a&0" to '6', "&x&a&a&a" to '7',
             "&x&5&5&5" to '8', "&x&5&5&f" to '9', "&x&5&f&5" to 'a', "&x&5&f&f" to 'b',
-            "&x&f&5&5" to 'c', "&x&f&5&f" to 'd', "&x&f&f&5" to 'e', "&x&f&f&f" to 'f'
-        ).forEach { (key, value) ->
-            basicMinifyTest("§$value", key)
-        }
+            "&x&f&5&5" to 'c', "&x&f&5&f" to 'd', "&x&f&f&5" to 'e', "&x&f&f&f" to 'f',
+        )) basicMinifyTest("§$value", key)
     }
 
     // §1, §2, §3, §4, and §5 are valid colors, but only the last color is necessary
@@ -94,7 +99,6 @@ class SpecialCodes {
         minifyTest("§x§1§2§3§4§5§6", "&#123456")
         minifyTest("§x§1§2§3§4§5§67", "&#1234567") // for consistency
         minifyTest(" §x§4§4§5§5§6§6test", "&#123 &#456test")
-
     }
 
     @Test fun `minify cmi hex codes`() {
@@ -256,7 +260,7 @@ class Gradients {
 }
 
 class Compress {
-    @Test fun reduce() =
+    @Test fun `reduce consecutive codes`() =
         minifyTest("§1", "&0&1")
 
     @Test fun `no reduce`() =
@@ -279,7 +283,6 @@ class Compress {
         minifyTest("§0texttext", "&0text&l&0text")
         minifyTest("§0text§ltext", "&0text&0&ltext")
     }
-
 }
 
 class Features {
@@ -290,6 +293,7 @@ class Features {
     @Test fun `named color to string`() {
         assertEquals("§0hello", ("" + NamedColor.BLACK + "hello").applyNamedColors().minifyColors())
     }
+
     @Test
     fun `tags and newlines stay inside gradient`() {
         val out = "{#a0a>}<bold>ab</bold>\ncd{#fff<}".applyCmiGradients()
@@ -303,6 +307,7 @@ class Features {
     fun `escaped angle bracket is kept`() {
         assertEquals(true, "{#a0a>}a\\<b{#fff<}".applyCmiGradients().contains("\\<"))
     }
+
     @Test
     fun `single codes are not hex`() {
         val clear = "<!obf><!b><!st><!u><!i>"

@@ -13,10 +13,13 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -44,7 +47,7 @@ class VersionedHashTest {
     }
 
     @Test
-    fun aFieldIsTheTimeAndTheValueAndARemovalHasNoValue() {
+    fun `a field is the time and the value and a removal has no value`() {
         val kept = VersionedHash.decode("a", VersionedHash.encode(Versioned("a", 42, """{"messages":["x|y"]}""")))!!
         assertEquals(42L, kept.modified)
         assertEquals("""{"messages":["x|y"]}""", kept.value)
@@ -57,7 +60,7 @@ class VersionedHashTest {
     }
 
     @Test
-    fun aLoginThatIsNeverAnsweredIsGivenUpOn() {
+    fun `a login that is never answered is given up on`() {
         // Takes the connection and says nothing, as a hung server or a wrong port does.
         ServerSocket(0).use { silent ->
             val warned = CompletableFuture<String>()
@@ -67,7 +70,7 @@ class VersionedHashTest {
                 override fun debug(message: String) {}
             }
             val config = RedisConfig(enable = true, host = "127.0.0.1", port = silent.localPort, password = "secret")
-            RedisLink(config, listOf("x"), log, "util-test-silent", "nothing is shared", object : RedisLink.Listener {
+            RedisLink(config, ["x"], log, "util-test-silent", "nothing is shared", object : RedisLink.Listener {
                 override fun message(channel: String, message: String) {}
             }).use { link ->
                 link.start()
@@ -77,33 +80,31 @@ class VersionedHashTest {
     }
 
     @Test
-    fun theNewestSaveWinsAndEveryoneIsToldWhatChanged() {
+    fun `the newest save wins and everyone is told what changed`() {
         assumeTrue(address != null, "XALI_REDIS_TEST is not set")
         val prefix = "util-test-${UUID.randomUUID()}"
         val hash = VersionedHash("$prefix:things", "$prefix:things:changed")
         val told = CopyOnWriteArrayList<String>()
-        RedisLink(config(prefix), listOf(hash.channel), quiet, "util-test-redis", "nothing is shared", object : RedisLink.Listener {
+        RedisLink(config(prefix), [hash.channel], quiet, "util-test-redis", "nothing is shared", object : RedisLink.Listener {
             override fun message(channel: String, message: String) { told += message }
         }).use { link ->
             link.start()
             eventually("the connection") { link.connected }
             val client = link.commands!!
             try {
-                val first = hash.assign(client, "a", 500, "one")
-                assertIs<Assigned.Taken>(first)
+                val first = assertIs<Assigned.Taken>(hash.assign(client, "a", 500, "one"))
                 eventually("being told about a") { told == listOf("a") }
 
                 // An older save (it happened longer ago than the first one did) is turned down and the copy held is handed back.
-                val older = hash.assign(client, "a", 60_000, "old")
-                assertIs<Assigned.Newer>(older)
+                val older = assertIs<Assigned.Newer>(hash.assign(client, "a", 60_000, "old"))
                 assertEquals("one", older.held?.value)
                 assertEquals("one", hash.read(client, "a")?.value)
 
                 // A removal is kept as a removal, and a copy that is not newer than it cannot bring the key back.
                 assertIs<Assigned.Taken>(hash.assign(client, "a", 0, null))
                 assertNull(hash.read(client, "a")?.value)
-                assertTrue(hash.read(client, "a") != null, "the removal is kept")
-                assertTrue(!hash.restore(client, Versioned("a", (first as Assigned.Taken).modified, "one")))
+                assertNotNull(hash.read(client, "a"), "the removal is kept")
+                assertFalse(hash.restore(client, Versioned("a", first.modified, "one")))
 
                 // Offering what is already known refills a hash that lacks it, with the time it has.
                 assertTrue(hash.restore(client, Versioned("b", 1_000, "kept")))
@@ -116,27 +117,27 @@ class VersionedHashTest {
     }
 
     @Test
-    fun aLinkThatLostItsServerComesBack() {
+    fun `a link that lost its server comes back`() {
         assumeTrue(address != null, "XALI_REDIS_TEST is not set")
         val prefix = "util-test-${UUID.randomUUID()}"
         val channel = "$prefix:ping"
-        val connections = java.util.concurrent.atomic.AtomicInteger()
+        val connections = AtomicInteger()
         val heard = CopyOnWriteArrayList<String>()
-        RedisLink(config(prefix), listOf(channel), quiet, "util-test-redis", "nothing is shared", object : RedisLink.Listener {
+        RedisLink(config(prefix), [channel], quiet, "util-test-redis", "nothing is shared", object : RedisLink.Listener {
             override fun connected() { connections.incrementAndGet() }
             override fun message(channel: String, message: String) { heard += message }
         }).use { link ->
             link.start()
             eventually("the connection") { connections.get() == 1 }
             Jedis(address!![0], address[1].toInt()).also { if (password.isNotEmpty()) it.auth(password) }.use { other ->
-                    other.publish(channel, "hello")
-                    eventually("hello") { heard == listOf("hello") }
-                    // Redis drops every connection that is subscribed, as if it had been restarted.
-                    other.clientKill(ClientKillParams.clientKillParams().type(ClientType.PUBSUB))
-                    eventually("a second connection") { connections.get() == 2 }
-                    other.publish(channel, "again")
-                    eventually("again") { heard == listOf("hello", "again") }
-                }
+                other.publish(channel, "hello")
+                eventually("hello") { heard == listOf("hello") }
+                // Redis drops every connection that is subscribed, as if it had been restarted.
+                other.clientKill(ClientKillParams.clientKillParams().type(ClientType.PUBSUB))
+                eventually("a second connection") { connections.get() == 2 }
+                other.publish(channel, "again")
+                eventually("again") { heard == listOf("hello", "again") }
+            }
         }
     }
 }

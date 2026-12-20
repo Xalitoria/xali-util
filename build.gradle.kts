@@ -3,5 +3,5 @@ plugins {
     id("mc.xalitoria.conventions")
 }
 
-// Aggregator for the util libraries: common, paper, velocity, color, link, database and redis.
+// Aggregator for the util libraries: color, strings, common, paper, velocity, link, database and redis.
 // Each subproject declares its own group, version, toolchain and maven-publish publication.

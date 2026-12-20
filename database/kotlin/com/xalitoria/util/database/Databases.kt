@@ -2,6 +2,7 @@ package com.xalitoria.util.database
 
 import com.xalitoria.util.config.DatabaseSettings
 import com.xalitoria.util.config.DatabaseType
+import com.xalitoria.util.strings.ValidationMessages
 import com.xalitoria.util.config.databaseType
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -48,12 +49,21 @@ object Databases {
                 hikari.addDataSourceProperty("rewriteBatchedStatements", "true")
             }
         } else {
-            val file = dataFolder.resolve(settings.sqlite.filename)
-            file.absoluteFile.parentFile.mkdirs()
+            val rawName = settings.sqlite.filename
+            require('?' !in rawName && rawName.isNotBlank()) { ValidationMessages.SQLITE_FILENAME_INVALID }
+            val root = dataFolder.toPath().toAbsolutePath().normalize()
+            val resolved = root.resolve(rawName).normalize()
+            require(resolved.startsWith(root) && resolved != root) { ValidationMessages.SQLITE_FILENAME_OUTSIDE_DATA }
+            val file = resolved.toFile()
+            file.parentFile?.mkdirs()
             hikari.jdbcUrl = "jdbc:sqlite:${file.absolutePath}"
             hikari.driverClassName = "org.sqlite.JDBC"
             hikari.maximumPoolSize = 1
-            hikari.connectionInitSql = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY"
+            hikari.addDataSourceProperty("foreign_keys", "true")
+            hikari.addDataSourceProperty("busy_timeout", "5000")
+            hikari.addDataSourceProperty("journal_mode", "WAL")
+            hikari.addDataSourceProperty("synchronous", "NORMAL")
+            hikari.addDataSourceProperty("temp_store", "MEMORY")
         }
         hikari.poolName = poolName
         return hikari

@@ -1,6 +1,7 @@
 package com.xalitoria.util.config
 
 import com.charleskorn.kaml.YamlComment
+import com.xalitoria.util.strings.ValidationMessages
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -56,9 +57,7 @@ data class DatabaseConfig(
 
     /** A SQLite database: a file in the plugin's folder. */
     @Serializable
-    data class Sqlite(
-        val filename: String = "xali.db",
-    )
+    data class Sqlite(val filename: String = "xali.db")
 
     /** A MariaDB or MySQL database. */
     @Serializable
@@ -77,17 +76,23 @@ data class DatabaseConfig(
          * The JDBC URL for [type], which must be remote. MariaDB gets its own driver's URL: Connector/J asks a MariaDB
          * server for INFORMATION_SCHEMA columns it doesn't have and fails before the schema is read.
          */
-        fun jdbcUrl(type: DatabaseType): String = when (type) {
-            DatabaseType.MARIADB -> "jdbc:mariadb://$host:$port/$database?sslMode=${if (useSsl) "verify-full" else "disable"}"
-            DatabaseType.MYSQL -> "jdbc:mysql://$host:$port/$database?useSSL=$useSsl"
-            DatabaseType.SQLITE -> throw IllegalArgumentException("SQLite has no host: it is a file")
+        fun jdbcUrl(type: DatabaseType): String {
+            if (type == SQLITE) throw IllegalArgumentException(ValidationMessages.SQLITE_NO_HOST)
+            require(port in 1..65535) { ValidationMessages.MYSQL_PORT_RANGE }
+            require(isSafeJdbcHost(host)) { ValidationMessages.MYSQL_HOST_INVALID }
+            require(isSafeJdbcDatabase(database)) { ValidationMessages.MYSQL_DATABASE_INVALID }
+            return when (type) {
+                MARIADB -> "jdbc:mariadb://$host:$port/$database?sslMode=${if (useSsl) "verify-full" else "disable"}"
+                MYSQL -> "jdbc:mysql://$host:$port/$database?sslMode=${if (useSsl) "VERIFY_IDENTITY" else "DISABLED"}"
+                SQLITE -> throw IllegalArgumentException(ValidationMessages.SQLITE_NO_HOST)
+            }
         }
 
         /** The JDBC driver class for [type], which must be remote. */
         fun driverClass(type: DatabaseType): String = when (type) {
-            DatabaseType.MARIADB -> "org.mariadb.jdbc.Driver"
-            DatabaseType.MYSQL -> "com.mysql.cj.jdbc.Driver"
-            DatabaseType.SQLITE -> throw IllegalArgumentException("SQLite has no host: it is a file")
+            MARIADB -> "org.mariadb.jdbc.Driver"
+            MYSQL -> "com.mysql.cj.jdbc.Driver"
+            SQLITE -> throw IllegalArgumentException(ValidationMessages.SQLITE_NO_HOST)
         }
     }
 
@@ -95,9 +100,25 @@ data class DatabaseConfig(
         /** The only characters a table prefix may have, as it ends up in SQL. */
         val PREFIX = Regex("[A-Za-z0-9_]*")
 
+        // Rejects JDBC URL / Connector/J address-list metacharacters (including `(host=...,prop=...)`).
+        private const val FORBIDDEN_HOST_CHARS = "/?&#@\\(),=;'\""
+        private const val FORBIDDEN_DATABASE_CHARS = "/?&#@\\(),=;'\":[]"
+
+        private fun isSafeJdbcHost(value: String): Boolean {
+            if (value.isBlank()) return false
+            for (c in value) if (c in FORBIDDEN_HOST_CHARS || c.isWhitespace() || c.isISOControl()) return false
+            return true
+        }
+
+        private fun isSafeJdbcDatabase(value: String): Boolean {
+            if (value.isBlank()) return false
+            for (c in value) if (c in FORBIDDEN_DATABASE_CHARS || c.isWhitespace() || c.isISOControl()) return false
+            return true
+        }
+
         /** [prefix] if it is a valid [DatabaseSettings.tablePrefix], otherwise an [IllegalArgumentException] saying what is wrong. */
         fun checkPrefix(prefix: String): String {
-            require(PREFIX.matches(prefix)) { "database.table-prefix may only contain letters, digits and underscores" }
+            require(PREFIX.matches(prefix)) { ValidationMessages.TABLE_PREFIX }
             return prefix
         }
     }

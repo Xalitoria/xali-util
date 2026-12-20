@@ -11,9 +11,7 @@ import com.xalitoria.util.color.codeDecorRegex
 object BukkitDecorResolver : ColorResolver() {
     override fun legacy(text: String): String {
         if (COLOR_DELIM !in text) return text
-        return text.replace(codeDecorRegex) { match ->
-            SECTION.toString() + match.value[1]
-        }
+        return text.replace(codeDecorRegex) { SECTION.toString() + it.value[1] }
     }
 
     override fun component(text: String): String {
@@ -23,7 +21,7 @@ object BukkitDecorResolver : ColorResolver() {
         var out: StringBuilder? = null
         var last = 0
         while (i >= 0 && i + 1 < len) {
-            val replacement = when (text[i + 1]) {
+            val replacement = when (text[i + 1].lowercaseChar()) {
                 'k' -> "<obf>"
                 'l' -> "<b>"
                 'm' -> "<st>"

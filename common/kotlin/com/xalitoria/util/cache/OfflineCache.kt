@@ -54,16 +54,11 @@ class OfflineCache<K : Any, T : Any>(
 
     /** What was read of [key], or null while the first read is under way. */
     fun get(key: K): Read<T>? {
-        val slot = slots[key]
-        if (slot == null) {
-            start(key)
-            return null
-        }
+        val slot = slots[key] ?: run { start(key); return null }
         val now = System.currentTimeMillis()
         slot.asked = now
         val read = slot.read
-        val stale = slot.epoch != epoch.get() || now - read.at > maxAge()
-        if (stale) start(key)
+        if (slot.epoch != epoch.get() || now - read.at > maxAge()) start(key)
         return if (slot.epoch != epoch.get() && read.at != 0L) Read(read.value, 0L) else read
     }
 
@@ -120,12 +115,9 @@ class OfflineCache<K : Any, T : Any>(
         val excess = slots.size - maxEntries
         var removed = 0
         val it = slots.entries.iterator()
-        while (it.hasNext() && removed < excess) {
-            val entry = it.next()
-            if (entry.key != keepKey) {
-                it.remove()
-                removed++
-            }
+        while (it.hasNext() && removed < excess) if (it.next().key != keepKey) {
+            it.remove()
+            removed++
         }
     }
 

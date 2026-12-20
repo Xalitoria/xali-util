@@ -1,6 +1,7 @@
+import com.xalitoria.util.config.DatabaseConfig
+import com.xalitoria.util.config.DatabaseType
 import com.xalitoria.util.database.Databases
 import com.xalitoria.util.database.inTransaction
-import com.xalitoria.util.config.DatabaseConfig
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
@@ -115,5 +116,38 @@ class DatabasesTest {
         assertTrue(mariadb.jdbcUrl.startsWith("jdbc:mariadb://"))
         val mysql = Databases.poolConfig("m", folder, DatabaseConfig(type = "mysql"), 1)
         assertEquals("com.mysql.cj.jdbc.Driver", mysql.driverClassName)
+    }
+
+    @Test
+    fun `SQLite pool configures all pragmas and blocks path or JDBC injection`() {
+        pool().connection.use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("PRAGMA foreign_keys").use { assertEquals(1, it.apply { next() }.getInt(1)) }
+                st.executeQuery("PRAGMA busy_timeout").use { assertEquals(5000, it.apply { next() }.getInt(1)) }
+                st.executeQuery("PRAGMA journal_mode").use { assertEquals("wal", it.apply { next() }.getString(1).lowercase()) }
+                st.executeQuery("PRAGMA synchronous").use { assertEquals(1, it.apply { next() }.getInt(1)) }
+                st.executeQuery("PRAGMA temp_store").use { assertEquals(2, it.apply { next() }.getInt(1)) }
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Databases.poolConfig("bad-path", folder, DatabaseConfig(sqlite = DatabaseConfig.Sqlite("../escape.db")), 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Databases.poolConfig("dot-path", folder, DatabaseConfig(sqlite = DatabaseConfig.Sqlite(".")), 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Databases.poolConfig("bad-query", folder, DatabaseConfig(sqlite = DatabaseConfig.Sqlite("ok.db?mode=ro")), 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DatabaseConfig.Mysql(host = "db.example.com?allowLoadLocalInfile=true").jdbcUrl(DatabaseType.MYSQL)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DatabaseConfig.Mysql(host = "(host=evil,allowLoadLocalInfile=true)").jdbcUrl(DatabaseType.MYSQL)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DatabaseConfig.Mysql(database = "xali?allowMultiQueries=true").jdbcUrl(DatabaseType.MARIADB)
+        }
+        assertTrue(DatabaseConfig.Mysql(host = "[::1]", useSsl = true).jdbcUrl(DatabaseType.MYSQL).endsWith("?sslMode=VERIFY_IDENTITY"))
+        assertTrue(DatabaseConfig.Mysql(host = "localhost", useSsl = false).jdbcUrl(DatabaseType.MYSQL).endsWith("?sslMode=DISABLED"))
     }
 }

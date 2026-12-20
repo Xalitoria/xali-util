@@ -1,4 +1,9 @@
-import com.xalitoria.util.color.*
+import com.xalitoria.util.color.NamedColor
+import com.xalitoria.util.color.applyBukkitColors
+import com.xalitoria.util.color.applyColorsAndDecor
+import com.xalitoria.util.color.minifyColors
+import com.xalitoria.util.color.stripBukkitCodes
+import com.xalitoria.util.color.stripHexCodes
 import kotlin.math.roundToLong
 import kotlin.random.Random
 import kotlin.system.measureNanoTime
@@ -14,14 +19,12 @@ class Benchmark {
         var fastest = outlier
         var slowest = 0L
         println("Allocating $size strings of $stringSize characters")
-        repeat(initSize) { array.random().doThing() }
+        repeat(initSize) { array.random().doThing().run {} }
         var index = 0
         println("Benchmarking...")
         System.out.flush()
         array.mapNotNull {
-            val time = measureNanoTime {
-                it.doThing()
-            }
+            val time = measureNanoTime { it.doThing().run {} }
             if (time < fastest) {
                 if (slowest == 0L) slowest = time
                 println("Record: $time ns, Remaining: ${size - index}")
@@ -42,17 +45,17 @@ class Benchmark {
     val codes = ('a'..'f').plus('k'..'o').plus('r').toCharArray()
     fun generateColorCodeArray(stringSize: Int = this.stringSize, arraySize: Int = this.size) = Array(arraySize) { buildString {
         var last = ""
-        while(toString().stripBukkitCodes().length < stringSize) {
+        while (toString().stripBukkitCodes().length < stringSize) {
             val inner = buildString {
                 if (Random.nextBoolean()) append(("&" + codes.random()).also { last = it })
                 repeat(Random.nextInt(0, 5)) { append(chars.random()) }
             }
             //println(inner)
-            when (Random.nextInt(0, 2)) {
+            append(when (Random.nextInt(0, 2)) {
                 0 -> inner
                 1 -> last
                 else -> ""
-            }.let { append(it) }
+            })
         }
     }}.also {
         //println("Average Length: ${it.sumOf { it.length } / size}")
@@ -76,7 +79,7 @@ class Benchmark {
 
     fun generateHexCodeArray(stringSize: Int = this.stringSize) = Array(size) { buildString {
         var last = ""
-        while(toString().stripHexCodes().stripHexCodes().length < stringSize) {
+        while (toString().stripHexCodes().stripHexCodes().length < stringSize) {
             val inner = buildString {
                 append("&#" + NamedColor.entries.random().color)
                 repeat(Random.nextInt(0, 5)) { append(chars.random()) }

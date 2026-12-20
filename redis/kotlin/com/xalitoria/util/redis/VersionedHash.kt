@@ -39,9 +39,11 @@ class VersionedHash(
      * that is newer than the copy held (a removal also when just as new).
      */
     fun assign(client: RedisClient, key: String, age: Long, value: String?): Assigned =
-        when (val result = evalCached(client, ASSIGN, ASSIGN_SHA, listOf(key, age.coerceAtLeast(0L).toString(), field(value)))) {
+        when (val result = evalCached(client, ASSIGN, ASSIGN_SHA, [key, age.coerceAtLeast(0L).toString(), field(value)])) {
             is Long -> Assigned.Taken(result)
-            else -> Assigned.Newer(text(result)?.let { decode(key, it) })
+            is String -> Assigned.Newer(decode(key, result))
+            is ByteArray -> Assigned.Newer(decode(key, String(result, Charsets.UTF_8)))
+            else -> Assigned.Newer(null)
         }
 
     /**
@@ -50,7 +52,7 @@ class VersionedHash(
      * doesn't replace it. True when it was taken.
      */
     fun restore(client: RedisClient, entry: Versioned): Boolean =
-        evalCached(client, RESTORE, RESTORE_SHA, listOf(entry.key, entry.modified.toString(), field(entry.value))) == 1L
+        evalCached(client, RESTORE, RESTORE_SHA, [entry.key, entry.modified.toString(), field(entry.value)]) == 1L
 
     private fun evalCached(client: RedisClient, script: String, sha: String, args: List<String>): Any? = try {
         client.evalsha(sha, keys, args)
@@ -63,12 +65,6 @@ class VersionedHash(
 
     /** What the hash holds for [key]; null when nothing, or nothing that can be read. */
     fun read(client: RedisClient, key: String): Versioned? = client.hget(hash, key)?.let { decode(key, it) }
-
-    private fun text(reply: Any?): String? = when (reply) {
-        is String -> reply
-        is ByteArray -> String(reply)
-        else -> null
-    }
 
     companion object {
         /**

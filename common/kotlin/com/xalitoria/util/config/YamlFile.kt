@@ -9,7 +9,8 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 
@@ -21,9 +22,7 @@ class YamlFile<T>(
     private val path: Path,
     private val serializer: KSerializer<T>,
     private val default: () -> T,
-    private val yaml: Yaml = Yaml(
-        configuration = YamlConfiguration(strictMode = false, encodeDefaults = true)
-    )
+    private val yaml: Yaml = Yaml(configuration = YamlConfiguration(strictMode = false, encodeDefaults = true)),
 ) {
     /** Path of the backing YAML file. */
     val file: Path get() = path
@@ -46,17 +45,15 @@ class YamlFile<T>(
         var text: String? = null
         try {
             copyDefaultFromResources(path)
-            val loaded = if (!path.exists()) {
+            if (!path.exists()) {
                 val d = default()
                 validate(d)
                 save(d)
                 return
-            } else {
-                text = Files.readString(path)
-                val decoded = yaml.decodeFromString(serializer, text)
-                validate(decoded)
-                decoded
             }
+            text = Files.readString(path)
+            val loaded = yaml.decodeFromString(serializer, text)
+            validate(loaded)
             data = loaded
         } catch (e: Exception) {
             throw ConfigErrors.toException(path, e, text)
@@ -95,13 +92,13 @@ class YamlFile<T>(
             val backup = backup(path)
             copyDefaultFromResources(path)
             if (path.exists()) {
-                val freshText = Files.readString(path)
-                val loaded = yaml.decodeFromString(serializer, freshText)
+                val loaded = yaml.decodeFromString(serializer, Files.readString(path))
                 validate(loaded)
                 data = loaded
             } else {
-                val defaults = default()
-                save(defaults)
+                val d = default()
+                validate(d)
+                save(d)
             }
             onBackup(backup, formatted)
             backup
@@ -117,12 +114,12 @@ class YamlFile<T>(
         try {
             Files.writeString(tmp, text)
             try {
-                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                Files.move(tmp, path, ATOMIC_MOVE, REPLACE_EXISTING)
             } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
+                Files.move(tmp, path, REPLACE_EXISTING)
             }
         } catch (e: Throwable) {
-            runCatching { Files.deleteIfExists(tmp) }
+            try { Files.deleteIfExists(tmp) } catch (_: Throwable) {}
             throw e
         }
         this.data = value
@@ -143,8 +140,7 @@ class YamlFile<T>(
             val fileName = path.fileName.toString()
             var index = 0
             while (true) {
-                val suffix = if (index == 0) ".bak" else ".bak.$index"
-                val candidate = path.resolveSibling(fileName + suffix)
+                val candidate = path.resolveSibling(fileName + if (index == 0) ".bak" else ".bak.$index")
                 if (candidate.exists()) {
                     index++
                     continue

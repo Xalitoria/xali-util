@@ -1,7 +1,6 @@
 package com.xalitoria.util.color.resolver
 
 import com.xalitoria.util.color.CLEAR
-import com.xalitoria.util.color.COLOR_DELIM
 import com.xalitoria.util.color.Color
 import com.xalitoria.util.color.bukkitColorRegex
 

@@ -59,10 +59,11 @@ class Periods {
 
     @Test
     fun `the clock is the server's, so the day changes at its midnight and not at UTC's`() {
-        val tokyo = PeriodClock(ZoneId.of("Asia/Tokyo"))
+        val tokyoZone = ZoneId.of("Asia/Tokyo")
+        val tokyo = PeriodClock(tokyoZone)
         // 16:30 UTC on the 17th is 01:30 on the 18th in Tokyo.
         val now = "2026-06-17T16:30:00".utc()
-        assertEquals(at(ZoneId.of("Asia/Tokyo"), "2026-06-18T00:00:00"), tokyo.window(Period.DAY, now).from)
+        assertEquals(at(tokyoZone, "2026-06-18T00:00:00"), tokyo.window(Period.DAY, now).from)
         assertEquals("2026-06-17T00:00:00".utc(), utc.window(Period.DAY, now).from)
     }
 
@@ -142,19 +143,23 @@ class Periods {
         assertEquals(ZoneId.of("Europe/Paris"), clock.zone)
         assertEquals(DayOfWeek.SUNDAY, clock.firstDayOfWeek)
         assertEquals(ZoneId.systemDefault(), PeriodClock.of("", "monday").zone)
-        assertTrue(assertFailsWith<IllegalArgumentException> { PeriodClock.of("Mars/Olympus", "monday", "top") }.message!!.startsWith("top.time-zone"))
-        assertTrue(assertFailsWith<IllegalArgumentException> { PeriodClock.of("", "someday") }.message!!.contains("leaderboard.week-starts-on"))
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> { PeriodClock.of("Mars/Olympus", "monday", "top") }.message!!.startsWith("top.time-zone")
+        )
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> { PeriodClock.of("", "someday") }.message!!.contains("leaderboard.week-starts-on")
+        )
     }
 
     @Test
     fun `a board whose calendar period ended shows nothing until it is read again`() {
         val day = utc.window(Period.DAY, "2026-06-17T15:30:00".utc())
-        val board = Snapshot(day, listOf("Alice"))
-        assertEquals(listOf("Alice"), board.at("2026-06-17T23:59:59".utc()))
+        val board = Snapshot(day, ["Alice"])
+        assertEquals(["Alice"], board.at("2026-06-17T23:59:59".utc()))
         assertEquals(emptyList(), board.at("2026-06-18T00:00:00".utc()))
-        val rolling = Snapshot(utc.window(Period.ROLLING_DAY, 1_000), listOf("Alice"))
-        assertEquals(listOf("Alice"), rolling.at(Long.MAX_VALUE - 1), "a rolling board does not end")
+        val rolling = Snapshot(utc.window(Period.ROLLING_DAY, 1_000), ["Alice"])
+        assertEquals(["Alice"], rolling.at(Long.MAX_VALUE - 1), "a rolling board does not end")
         assertEquals(emptyList(), board.at("2026-06-16T23:59:59".utc()), "and a clock set back to before the window shows nothing")
-        assertEquals(listOf("Alice"), board.at("2026-06-17T00:00:00".utc()), "the first moment of the window is in it")
+        assertEquals(["Alice"], board.at("2026-06-17T00:00:00".utc()), "the first moment of the window is in it")
     }
 }

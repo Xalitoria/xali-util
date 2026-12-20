@@ -1,3 +1,4 @@
+import mc.xalitoria.gradle.repo.mavenPaperMC
 import mc.xalitoria.gradle.sibling
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -10,7 +11,11 @@ plugins {
 }
 
 group = "com.xalitoria.util"
-version = "0.12.0"
+version = "0.13.0"
+
+repositories {
+    mavenPaperMC()
+}
 
 dependencies {
     api(sibling("common"))

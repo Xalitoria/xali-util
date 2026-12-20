@@ -10,18 +10,12 @@ import com.xalitoria.util.color.hexColorRegex
 object HexColorResolver : ColorResolver() {
     override fun legacy(text: String): String {
         if ("&#" !in text) return text
-        return text.replace(hexColorRegex) { match ->
-            Color[match.groupValues[1]]?.hexMojang() ?: match.value
-        }
+        return text.replace(hexColorRegex) { Color[it.groupValues[1]]?.hexMojang() ?: it.value }
     }
 
     override fun component(text: String): String {
         if ("&#" !in text) return text
-        return text.replace(hexColorRegex) { match ->
-            Color[match.groupValues[1]]?.toString()
-                ?.let { "$CLEAR<color:#$it>" }
-                ?: match.value
-        }
+        return text.replace(hexColorRegex) { Color[it.groupValues[1]]?.let { c -> "$CLEAR<color:#$c>" } ?: it.value }
     }
 
     override fun strip(text: String): String {
