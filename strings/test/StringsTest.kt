@@ -49,6 +49,9 @@ class StringsTest {
         assertEquals("today", PeriodLabels.DAY)
         assertEquals("of all time", PeriodLabels.ALL)
         assertEquals("perPage must be greater than 0", ValidationMessages.PER_PAGE_POSITIVE)
+        assertEquals("database.remote.port must be between 1 and 65535", ValidationMessages.REMOTE_PORT_RANGE)
+        assertEquals("database.remote.host contains invalid characters", ValidationMessages.REMOTE_HOST_INVALID)
+        assertEquals("database.remote.database contains invalid characters", ValidationMessages.REMOTE_DATABASE_INVALID)
         assertEquals("a=1 b=2", "a={0} b={1}".formatArgs(1, 2))
     }
 }

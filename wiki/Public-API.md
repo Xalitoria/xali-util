@@ -220,7 +220,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 val settings = DatabaseConfig(
     tablePrefix = "xalirefer_",
     sqlite = DatabaseConfig.Sqlite("xalirefer.db"),
-    mysql = DatabaseConfig.Mysql(database = "refer"),
+    remote = DatabaseConfig.Remote(database = "refer"),
 )
 
 // Validate AND store the prefix yourself BEFORE touching any Exposed Table object:

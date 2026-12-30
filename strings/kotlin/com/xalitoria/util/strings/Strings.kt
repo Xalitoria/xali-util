@@ -92,12 +92,12 @@ object ValidationMessages {
     const val SQLITE_NO_HOST: String = "SQLite has no host: it is a file"
     /** Invalid `database.table-prefix` character error. */
     const val TABLE_PREFIX: String = "database.table-prefix may only contain letters, digits and underscores"
-    /** Out-of-range `database.mysql.port` error. */
-    const val MYSQL_PORT_RANGE: String = "database.mysql.port must be between 1 and 65535"
-    /** Invalid `database.mysql.host` character error. */
-    const val MYSQL_HOST_INVALID: String = "database.mysql.host contains invalid characters"
-    /** Invalid `database.mysql.database` character error. */
-    const val MYSQL_DATABASE_INVALID: String = "database.mysql.database contains invalid characters"
+    /** Out-of-range `database.remote.port` error. */
+    const val REMOTE_PORT_RANGE: String = "database.remote.port must be between 1 and 65535"
+    /** Invalid `database.remote.host` character error. */
+    const val REMOTE_HOST_INVALID: String = "database.remote.host contains invalid characters"
+    /** Invalid `database.remote.database` character error. */
+    const val REMOTE_DATABASE_INVALID: String = "database.remote.database contains invalid characters"
     /** Blank or query-parameter-bearing `database.sqlite.filename` error. */
     const val SQLITE_FILENAME_INVALID: String = "database.sqlite.filename must not be blank or contain '?'"
     /** Path-traversal error when `database.sqlite.filename` escapes the plugin data folder. */

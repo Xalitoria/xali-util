@@ -1,6 +1,6 @@
 # xali-strings
 
-Adventure-free Kotlin/Java 11 library (`com.xalitoria.util:strings:0.1.0`, package `com.xalitoria.util.strings`) holding compile-time English message constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `SafeFiller` / `LocalizedPlaceholders`, `TimeWords`, `Pager` / `PageMeta`, and `verbatim()` escaping.
+Adventure-free Kotlin/Java 11 library (`com.xalitoria.util:strings:0.2.0`, package `com.xalitoria.util.strings`) holding compile-time English message constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `SafeFiller` / `LocalizedPlaceholders`, `TimeWords`, `Pager` / `PageMeta`, and `verbatim()` escaping.
 
 For full usage and API reference, see **[Messages and Colors](../wiki/Messages-and-Colors.md)** and **[Public API](../wiki/Public-API.md)** ([Xalitoria Wiki](https://wiki.xalitoria.com/xali-util/messages-and-colors/)).
 
@@ -13,7 +13,7 @@ For full usage and API reference, see **[Messages and Colors](../wiki/Messages-a
 
 ```kotlin
 dependencies {
-    api(libs.xali.util.strings) // com.xalitoria.util:strings:0.1.0
+    api(libs.xali.util.strings) // com.xalitoria.util:strings:0.2.0
 }
 ```
 

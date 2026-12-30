@@ -25,7 +25,7 @@ data class MainConfig(
     val database: DatabaseConfig = DatabaseConfig(
         tablePrefix = "xaliexample_",
         sqlite = DatabaseConfig.Sqlite("xaliexample.db"),
-        mysql = DatabaseConfig.Mysql(database = "xaliexample"),
+        remote = DatabaseConfig.Remote(database = "xaliexample"),
     ),
 )
 
@@ -66,7 +66,7 @@ try {
 `ConfigErrors` turns kaml, SnakeYAML, serialization, UTF-8, and I/O errors into a short `summary` line and a `details` snippet pointing straight at the mistake:
 
 ```text
-config.yml (line 14, col 9) at 'database.mysql.port': expected a whole number, got 'abc'
+config.yml (line 14, col 9) at 'database.remote.port': expected a whole number, got 'abc'
   14 |   port: abc
      |         ^
 ```
@@ -155,12 +155,13 @@ val count: Long = database.inTransaction {
 | `sqlite` | `org.sqlite.JDBC` | Single connection (`maximumPoolSize = 1`). Runs `PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY` on every connection. |
 | `mariadb` | `org.mariadb.jdbc.Driver` | `pool-size` connections (at least `minimumRemotePool`), `keepaliveTime = 300_000`, `connectionTimeout = 10_000`, and `sslMode=verify-full` (when `use-ssl: true`) or `sslMode=disable`. |
 | `mysql` | `com.mysql.cj.jdbc.Driver` | Same pool settings as MariaDB plus `sslMode=VERIFY_IDENTITY` (when `use-ssl: true`) or `sslMode=DISABLED`, prepared statement caching (`cachePrepStmts`, `prepStmtCacheSize=250`, `prepStmtCacheSqlLimit=2048`, `useServerPrepStmts`), and `rewriteBatchedStatements=true`. |
+| `postgresql` (`postgres`) | `org.postgresql.Driver` | Same pool settings as MariaDB plus `sslmode=verify-full` (when `use-ssl: true`) or `sslmode=disable` and `reWriteBatchedInserts=true`. Default PostgreSQL port is `5432` and typical username is `postgres`. |
 
 ### Built-In Database Safety Checks
 
 `DatabaseConfig` and `Databases.openPool` validate your config before opening any connection:
 
-- **JDBC injection protection**: `mysql.host` and `mysql.database` reject blank text, whitespace, control characters, and JDBC URL metacharacters (`/`, `?`, `&`, `#`, `@`, `\`, `(`, `)`, `,`, `=`, `;`, `'`, `"`, plus `:`, `[`, `]` in database names). `mysql.port` must be `1..65535`.
+- **JDBC injection protection**: `remote.host` and `remote.database` reject blank text, whitespace, control characters, and JDBC URL metacharacters (`/`, `?`, `&`, `#`, `@`, `\`, `(`, `)`, `,`, `=`, `;`, `'`, `"`, plus `:`, `[`, `]` in database names). `remote.port` must be `1..65535`.
 - **SQLite path confinement**: `sqlite.filename` cannot be blank, cannot contain `?`, and must stay inside `dataFolder`. Paths using `..` or absolute paths outside the plugin folder are rejected.
 - **Table prefix check**: `DatabaseConfig.checkPrefix(...)` checks that your prefix only contains letters, digits, and underscores (`[A-Za-z0-9_]*`), then returns it so you can save it on your tables.
 
@@ -183,7 +184,7 @@ data class CustomDatabaseConfig(
     @SerialName("table-prefix")
     override val tablePrefix: String = "xaliexample_",
     override val sqlite: DatabaseConfig.Sqlite = DatabaseConfig.Sqlite("xaliexample.db"),
-    override val mysql: DatabaseConfig.Mysql = DatabaseConfig.Mysql(database = "xaliexample"),
+    override val remote: DatabaseConfig.Remote = DatabaseConfig.Remote(database = "xaliexample"),
     @SerialName("purge-days")
     val purgeDays: Int = 30,
 ) : DatabaseSettings

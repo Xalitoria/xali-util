@@ -24,12 +24,12 @@ Read the full guides on the **[Xalitoria Wiki](https://wiki.xalitoria.com/xali-u
 | Artifact (`com.xalitoria.util:*`) | Version | Java | Summary |
 |---|---|---|---|
 | [`color`](color/README.md) | `0.4.0` | 8 | Adventure-free legacy, hex, gradient, and Mixbox color resolvers |
-| [`strings`](strings/README.md) | `0.1.0` | 11 | Adventure-free constants, `SafeFiller`, `TimeWords`, `Pager`, `verbatim()` |
-| `common` | `0.13.0` | 11 | Re-exports `color`/`strings`; Adventure messaging, `YamlFile`, `Period`, `OfflineCache` |
-| `paper` | `0.13.0` | 11 | Folia-safe schedulers, Paper-Brigadier command helpers, forwarding-secret reader |
-| `velocity` | `0.13.0` | 17 | Velocity plugin-message helpers and scheduler utilities |
+| [`strings`](strings/README.md) | `0.2.0` | 11 | Adventure-free constants, `SafeFiller`, `TimeWords`, `Pager`, `verbatim()` |
+| `common` | `0.14.0` | 11 | Re-exports `color`/`strings`; Adventure messaging, `YamlFile`, `Period`, `OfflineCache` |
+| `paper` | `0.14.0` | 11 | Folia-safe schedulers, Paper-Brigadier command helpers, forwarding-secret reader |
+| `velocity` | `0.14.0` | 17 | Velocity plugin-message helpers and scheduler utilities |
 | `link` | `0.2.0` | 11 | JDK-only HMAC-SHA256 `SignedFrames` (replay-checked plugin-message framing) |
-| `database` | `0.2.6` | 17 | HikariCP + Exposed pool setup, `DatabaseConfig`, migrations, and transactions |
+| `database` | `0.3.0` | 17 | HikariCP + Exposed pool setup, `DatabaseConfig`, migrations, and transactions |
 | `redis` | `0.1.3` | 17 | Jedis auto-reconnecting `RedisLink` pub/sub and `VersionedHash` |
 
 ## Building & Testing

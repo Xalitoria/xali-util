@@ -7,12 +7,12 @@ All eight **XaliUtil** libraries are hosted on `https://maven.xali.host/releases
 | Module | Group | Artifact | Version | Catalog Alias | Pulled-In Xali Libraries |
 |---|---|---|---|---|---|
 | `color` | `com.xalitoria.util` | `color` | `0.4.0` | `libs.xali.util.color` | *(none)* |
-| `strings` | `com.xalitoria.util` | `strings` | `0.1.0` | `libs.xali.util.strings` | `com.xalitoria.util:color` |
-| `common` | `com.xalitoria.util` | `common` | `0.13.0` | `libs.xali.util.common` | `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
-| `paper` | `com.xalitoria.util` | `paper` | `0.13.0` | `libs.xali.util.paper` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
-| `velocity` | `com.xalitoria.util` | `velocity` | `0.13.0` | `libs.xali.util.velocity` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `strings` | `com.xalitoria.util` | `strings` | `0.2.0` | `libs.xali.util.strings` | `com.xalitoria.util:color` |
+| `common` | `com.xalitoria.util` | `common` | `0.14.0` | `libs.xali.util.common` | `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `paper` | `com.xalitoria.util` | `paper` | `0.14.0` | `libs.xali.util.paper` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `velocity` | `com.xalitoria.util` | `velocity` | `0.14.0` | `libs.xali.util.velocity` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
 | `link` | `com.xalitoria.util` | `link` | `0.2.0` | `libs.xali.util.link` | *(none)* |
-| `database` | `com.xalitoria.util` | `database` | `0.2.6` | `libs.xali.util.database` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
+| `database` | `com.xalitoria.util` | `database` | `0.3.0` | `libs.xali.util.database` | `com.xalitoria.util:common`, `com.xalitoria.util:strings`, `com.xalitoria.util:color` |
 | `redis` | `com.xalitoria.util` | `redis` | `0.1.3` | `libs.xali.util.redis` | *(none)* |
 
 ### Transitive Runtime Libraries
@@ -25,7 +25,7 @@ All eight **XaliUtil** libraries are hosted on `https://maven.xali.host/releases
 - **`paper`**: `common` (`paper-api` is `compileOnly`).
 - **`velocity`**: `common` (`velocity-api` is `compileOnly`).
 - **`link`**: JDK and Kotlin standard library only.
-- **`database`**: `common`, Exposed (`exposed-core`, `exposed-jdbc`, `exposed-migration-jdbc`), HikariCP, and the SQLite, MariaDB, and MySQL JDBC drivers.
+- **`database`**: `common`, Exposed (`exposed-core`, `exposed-jdbc`, `exposed-migration-jdbc`), HikariCP, and the SQLite, MariaDB, MySQL, and PostgreSQL JDBC drivers.
 - **`redis`**: Jedis (`redis.clients:jedis`), `kaml`, and `kotlinx-serialization-json`.
 
 ## Adding XaliUtil to Your Project
@@ -51,12 +51,12 @@ repositories {
 
 dependencies {
     // Pick one platform library:
-    api("com.xalitoria.util:paper:0.13.0")             // Paper / Folia plugin
-    // api("com.xalitoria.util:velocity:0.13.0")       // Velocity 4 proxy plugin
-    // compileOnly("com.xalitoria.util:common:0.13.0") // Shared submodule (no platform API)
+    api("com.xalitoria.util:paper:0.14.0")             // Paper / Folia plugin
+    // api("com.xalitoria.util:velocity:0.14.0")       // Velocity 4 proxy plugin
+    // compileOnly("com.xalitoria.util:common:0.14.0") // Shared submodule (no platform API)
 
     // Optional extra libraries:
-    api("com.xalitoria.util:database:0.2.6")
+    api("com.xalitoria.util:database:0.3.0")
     api("com.xalitoria.util:link:0.2.0")
     api("com.xalitoria.util:redis:0.1.3")
 }
@@ -115,14 +115,14 @@ dependencies {
     <dependency>
         <groupId>com.xalitoria.util</groupId>
         <artifactId>paper</artifactId>
-        <version>0.13.0</version>
+        <version>0.14.0</version>
     </dependency>
 
     <!-- Optional extra libraries -->
     <dependency>
         <groupId>com.xalitoria.util</groupId>
         <artifactId>database</artifactId>
-        <version>0.2.6</version>
+        <version>0.3.0</version>
     </dependency>
     <dependency>
         <groupId>com.xalitoria.util</groupId>

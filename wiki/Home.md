@@ -10,12 +10,12 @@ Start by picking **one** main platform library. Then add optional extras (like S
 
 | Target | Artifact | What You Get |
 |---|---|---|
-| Paper or Folia plugin | `com.xalitoria.util:paper:0.13.0` | Folia-safe schedulers, Brigadier command helpers (`suggestMatching`, `suggestLastToken`, `withAndWithoutX`), vanish checks, built-in placeholders, plus `common`, `strings`, and `color`. |
-| Velocity 4 proxy plugin | `com.xalitoria.util:velocity:0.13.0` | Velocity Brigadier helpers, schedulers, SLF4J messaging, `forwardingSecret`, plus `common`, `strings`, and `color`. |
-| Shared module (no platform API) | `com.xalitoria.util:common:0.13.0` | Adventure messaging, `YamlFile`, `OfflineCache`, `PeriodClock`, `DatabaseConfig`, `ForwardingSecret`, plus `strings` and `color`. |
-| Strings and safe placeholders only (Java 11+, no Adventure) | `com.xalitoria.util:strings:0.1.0` | Compile-time English constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `SafeFiller`, `LocalizedPlaceholders`, `TimeWords`, `Pager`, `PageMeta`, `verbatim`, and `color`. |
+| Paper or Folia plugin | `com.xalitoria.util:paper:0.14.0` | Folia-safe schedulers, Brigadier command helpers (`suggestMatching`, `suggestLastToken`, `withAndWithoutX`), vanish checks, built-in placeholders, plus `common`, `strings`, and `color`. |
+| Velocity 4 proxy plugin | `com.xalitoria.util:velocity:0.14.0` | Velocity Brigadier helpers, schedulers, SLF4J messaging, `forwardingSecret`, plus `common`, `strings`, and `color`. |
+| Shared module (no platform API) | `com.xalitoria.util:common:0.14.0` | Adventure messaging, `YamlFile`, `OfflineCache`, `PeriodClock`, `DatabaseConfig`, `ForwardingSecret`, plus `strings` and `color`. |
+| Strings and safe placeholders only (Java 11+, no Adventure) | `com.xalitoria.util:strings:0.2.0` | Compile-time English constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `SafeFiller`, `LocalizedPlaceholders`, `TimeWords`, `Pager`, `PageMeta`, `verbatim`, and `color`. |
 | Colors and gradients only (Java 8+, no Adventure) | `com.xalitoria.util:color:0.4.0` | Legacy `&`/`§` codes, hex, named colors, CMI gradients, Mixbox pigment blending, MiniMessage conversion, and ANSI terminal colors. |
-| SQLite / MariaDB / MySQL storage | `com.xalitoria.util:database:0.2.6` | HikariCP connection pools + Exposed database setup (`Databases.openPool`, `connect`, `migrate`, `inTransaction`) and JDBC drivers. |
+| SQLite / MariaDB / MySQL / PostgreSQL storage | `com.xalitoria.util:database:0.3.0` | HikariCP connection pools + Exposed database setup (`Databases.openPool`, `connect`, `migrate`, `inTransaction`) and JDBC drivers. |
 | Signed Paper ↔ Velocity messages | `com.xalitoria.util:link:0.2.0` | JDK-only HMAC-SHA256 signed plugin messages (`SignedFrames`) with v2 replay protection and channel binding. |
 | Multi-server Redis sync | `com.xalitoria.util:redis:0.1.3` | Auto-reconnecting Jedis pub/sub (`RedisLink`) and last-write-wins hashes (`VersionedHash`). |
 
@@ -24,12 +24,12 @@ Start by picking **one** main platform library. Then add optional extras (like S
 | Artifact | Coordinates | Version | Target JVM | Root Package | Purpose |
 |---|---|---|---|---|---|
 | `color` | `com.xalitoria.util:color` | `0.4.0` | Java 8 | `com.xalitoria.util.color` | Adventure-free legacy `&`/`§` codes, hex, Bukkit hex, named colors, CMI gradients, Mixbox blending, MiniMessage conversion, and ANSI output. |
-| `strings` | `com.xalitoria.util:strings` | `0.1.0` | Java 11 | `com.xalitoria.util.strings` | Builds on `color`. Adventure-free English constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `LocalizedPlaceholders`, `SafeFiller`, `TimeWords`, `Pager`, `PageMeta`, `Placeholderable`, `formatArgs`, and `verbatim`/`escape*`. |
-| `common` | `com.xalitoria.util:common` | `0.13.0` | Java 11 | `com.xalitoria.util` | Builds on `strings`. Adventure messaging (`Audience`, `Logger`, `toComponent`), `YamlFile`, `ConfigErrors`, `DatabaseConfig`, `OfflineCache`, `ForwardingSecret`, `Period`/`PeriodClock`, `parseDuration`, `ticks`, and serializers (`BigDecimal`, `UUID`, `BlockPos`, `State`, `Recipient`, `StringList`). |
-| `paper` | `com.xalitoria.util:paper` | `0.13.0` | Java 11 | `com.xalitoria.util.paper` | Builds on `common`. Folia-safe schedulers, Brigadier helpers, permissions, vanish visibility, player/world/time placeholders, `Location`/`Vector`/`BlockPos` serializers, and Bukkit `Recipient` helpers. |
-| `velocity` | `com.xalitoria.util:velocity` | `0.13.0` | Java 17 | `com.xalitoria.util.velocity` | Builds on `common`. Velocity Brigadier and permission helpers, schedulers, coroutine scopes, SLF4J messaging and config errors, `forwardingSecret`, and Velocity `Recipient` helpers. |
+| `strings` | `com.xalitoria.util:strings` | `0.2.0` | Java 11 | `com.xalitoria.util.strings` | Builds on `color`. Adventure-free English constants (`Heading`, `CommandMessages`, `PeriodLabels`, `ValidationMessages`, `TimeUnitLabels`), `LocalizedPlaceholders`, `SafeFiller`, `TimeWords`, `Pager`, `PageMeta`, `Placeholderable`, `formatArgs`, and `verbatim`/`escape*`. |
+| `common` | `com.xalitoria.util:common` | `0.14.0` | Java 11 | `com.xalitoria.util` | Builds on `strings`. Adventure messaging (`Audience`, `Logger`, `toComponent`), `YamlFile`, `ConfigErrors`, `DatabaseConfig`, `OfflineCache`, `ForwardingSecret`, `Period`/`PeriodClock`, `parseDuration`, `ticks`, and serializers (`BigDecimal`, `UUID`, `BlockPos`, `State`, `Recipient`, `StringList`). |
+| `paper` | `com.xalitoria.util:paper` | `0.14.0` | Java 11 | `com.xalitoria.util.paper` | Builds on `common`. Folia-safe schedulers, Brigadier helpers, permissions, vanish visibility, player/world/time placeholders, `Location`/`Vector`/`BlockPos` serializers, and Bukkit `Recipient` helpers. |
+| `velocity` | `com.xalitoria.util:velocity` | `0.14.0` | Java 17 | `com.xalitoria.util.velocity` | Builds on `common`. Velocity Brigadier and permission helpers, schedulers, coroutine scopes, SLF4J messaging and config errors, `forwardingSecret`, and Velocity `Recipient` helpers. |
 | `link` | `com.xalitoria.util:link` | `0.2.0` | Java 11 | `com.xalitoria.util.link` | JDK-only HMAC-SHA256 signed plugin-channel messages (`SignedFrames`) with version, clock-skew, optional v2 nonce replay, and size checks. |
-| `database` | `com.xalitoria.util:database` | `0.2.6` | Java 17 | `com.xalitoria.util.database` | Builds on `common`. Shared HikariCP + Exposed setup (`Databases.openPool`, `connect`, `migrate`, `Database.inTransaction`) with SQLite, MariaDB, and MySQL drivers. |
+| `database` | `com.xalitoria.util:database` | `0.3.0` | Java 17 | `com.xalitoria.util.database` | Builds on `common`. Shared HikariCP + Exposed setup (`Databases.openPool`, `connect`, `migrate`, `Database.inTransaction`) with SQLite, MariaDB, MySQL, and PostgreSQL drivers. |
 | `redis` | `com.xalitoria.util:redis` | `0.1.3` | Java 17 | `com.xalitoria.util.redis` | Standalone Jedis wrapper (`RedisConfig`, `RedisLink`, `VersionedHash`) with auto-reconnecting pub/sub and last-write-wins hashes. |
 
 > [!NOTE]
@@ -51,8 +51,8 @@ Start by picking **one** main platform library. Then add optional extras (like S
    }
 
    dependencies {
-       api("com.xalitoria.util:paper:0.13.0")     // Paper / Folia (pulls in common, strings, and color)
-       api("com.xalitoria.util:database:0.2.6")   // Optional SQL helper
+       api("com.xalitoria.util:paper:0.14.0")     // Paper / Folia (pulls in common, strings, and color)
+       api("com.xalitoria.util:database:0.3.0")   // Optional SQL helper
        api("com.xalitoria.util:link:0.2.0")       // Optional signed proxy messages
    }
    ```
